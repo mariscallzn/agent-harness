@@ -23,24 +23,26 @@ any extra kind. The section holds:
 | `kinds` | Each kind of issue: an id, a name, a one-line description, and its sections (below) | [kept] |
 | `kindFamily` | The label family whose values are the kinds (e.g. `type`): exactly one per issue | [kept] |
 | `families` | The other label families: name, description, color, `one` or `some` per issue, and their values | [kept] |
-| `labelSeparator` | What joins a family and a value into a label name: `":"` gives `status:ready`, `": "` gives `status: ready` | [new] |
+| `labelSeparator` | What joins a family and a value into a label name: `":"` gives `status:ready`, `": "` gives `status: ready`. Default `":"` | [new] |
 | `parentKind` | The kind that groups the others (e.g. `umbrella`) | [kept] |
 | `protectedLabels` | Labels outside the families that issues may carry and the label sync never changes or deletes (e.g. labels set by automation). A name may end in `*` to cover every label starting with what comes before it | [new] |
 | `titlePrefix` | A pattern a title must not match (e.g. `Bug: x`, `[task] x`, `feat: x`) | [kept] |
-| `rulesFile` and `sentences` | The project's own document that states its issue rules in words, and the sentence of it each finding quotes. A check fails when a quoted sentence is no longer in that file | [kept] |
+| `rulesFile` and `sentences` | The project's own document that states its issue rules in words, and the sentence of it each finding quotes. A check fails when a quoted sentence is no longer in that file. A project on the house preset gives neither: the preset's rules are section 6 of this file | [kept] |
 | `forms` | The folder of generated issue forms and the comment that opens each | [kept] |
 | `claim` | The status value that marks an issue as taken (e.g. `in-progress`), and after how many hours without activity a claim counts as stale | [new] |
 | `triage` | The status value an agent's own issue gets (e.g. `needs-refinement`) | [new] |
 | `limits` | How many issues one filer may create on its own in a window of hours (e.g. 10 in 12) | [new] |
+| `knownDebt` | The path of the project's known-debt file (section 3, `check --live`). Default `.github/issues-known-debt.json` | [new] |
 
 **Sections.** Each section of a kind has an id, a label (its `### <label>` heading), a one-line description, whether
 it's required, and optionally:
 
 - `start`: text the form prefills, which doesn't count as filled. [kept]
-- `items`: the section must be a checklist, every line a `- [ ] ` or `- [x] ` item. With a pattern, each item's text
-  must match it. This is how a project requires, for example, EARS acceptance criteria on code issues. [new]
-- `date`: the section holds one date, `YYYY-MM-DD`, and the daily run warns when it's this many days away or past. This
-  is how a project gives a kind a due date. [new]
+- `items`: the section must be a checklist, every non-empty line a `- [ ] ` or `- [x] ` item. Given as `true`, or as
+  `{ pattern }` with a `RegExp` that each item's text (after the box) must match. This is how a project requires, for
+  example, EARS acceptance criteria on code issues. [new]
+- `date`: given as `{ warnDays }`. The section holds one date, `YYYY-MM-DD`, and the daily run warns when it's
+  `warnDays` days away or fewer, or past. This is how a project gives a kind a due date. [new]
 
 **The config is checked** before any command runs: unique ids, a parent kind that exists, label names and colors
 GitHub accepts, descriptions of 100 characters or fewer, every kind requiring at least one section, patterns that
@@ -51,6 +53,9 @@ it. [kept, extended for the new fields]
 
 An issue is judged from its title, body, labels and parent. Each rule is a function in a list; a new rule is added to
 the list. Every finding says what's wrong, quotes the project's rule sentence, and says how to fix it. [kept]
+
+Each rule has an id, used in findings and in the known-debt file: `labels`, `stray-labels`, `sections`,
+`section-format`, `parent`, `title`, `secrets`, in the order below.
 
 1. **Labels:** exactly one label from each `one` family and one or more from each `some` family. A missing label is
    marked *missing* (still to add), as opposed to *wrong*. [kept]
@@ -63,8 +68,12 @@ the list. Every finding says what's wrong, quotes the project's rule sentence, a
    parent kind has no parent. A missing parent is *missing*. [kept]
 6. **Title:** no title matches `titlePrefix`. [kept]
 7. **No secrets:** no title, body or comment the tool writes holds something shaped like a card number (13 to 19 digits
-   passing the Luhn check), a private key block, or a token in a known format (for example GitHub, Slack, AWS, Stripe,
-   OpenAI and Anthropic keys, or a JSON web token). The patterns live in one list in `src/core/`. [new]
+   passing the Luhn check, spaces or dashes between them allowed), a private key block, or a token in a known format.
+   The patterns, in one list in the part's domain: `-----BEGIN … PRIVATE KEY-----`; GitHub `gh[pousr]_` followed by
+   36 or more letters or digits, and `github_pat_` followed by 22 or more; Slack `xox[abprs]-`; AWS `AKIA` followed by
+   16 capitals or digits; Stripe `sk_live_`, `sk_test_`, `rk_live_`, `rk_test_`; OpenAI and Anthropic `sk-` followed
+   by 20 or more; a JSON web token (`eyJ`, then three dot-separated parts). An account number can't be told from other
+   numbers, so the rule in words (section 6) covers it. [new]
 
 **The body format** is the one GitHub's issue forms write: one `### <label>` section per box, in the kind's order, and
 `_No response_` for an empty box. Text before the first heading is ignored. The tool writes this format and reads it
@@ -85,14 +94,15 @@ Claude sessions can't reach GitHub's GraphQL API. [kept]
    which is made from the config so it lists the real kinds, sections and labels. [kept]
 2. Judges the draft by every rule, taking the parent to be of the parent kind until it's looked up. Any finding
    refuses the issue, and nothing is sent. [kept]
-3. **Marks the filer.** `--filed-by` names who files it, as a value of the project's `who` family; the tool adds a
-   last line to the body, `Filed by <who> with agent-harness, <date>`. Unless `--owner-asked` says the owner asked for
-   this issue, an agent's issue gets the `triage` status in place of the one given. [new]
-4. **Looks for a duplicate.** If an open issue's title matches the new one (same words, ignoring case and
-   punctuation), the tool comments on that issue with the new text and prints its number and link instead of
-   creating. [new]
-5. **Keeps the limit.** If this filer's line already appears on as many issues as `limits` allows within its window,
-   counting only issues filed without `--owner-asked`, the tool refuses. Its message says when the window frees up and
+3. **Marks the filer.** `--filed-by` is required and names who files it, as a value of the project's `who` family.
+   The tool adds one last line to the body: `Filed by <who> with agent-harness, on its own.`, or with
+   `--owner-asked`, `Filed by <who> with agent-harness, asked by the owner.` Without `--owner-asked`, the issue gets
+   the `triage` status in place of the one given. [new]
+4. **Looks for a duplicate.** Titles are compared after lower-casing, replacing every character that isn't a letter or
+   a digit with a space, and collapsing spaces. If an open issue's title then equals the new one, the tool comments on
+   that issue with the new issue's body, prints its number and link, and creates nothing. [new]
+5. **Keeps the limit.** It counts the issues created within the window (by their creation time) whose last line is
+   this filer's `on its own.` line. If that count already equals `limits`, the tool refuses. Its message says when the window frees up and
    tells the agent to list what it would have filed in a comment on the issue it holds, so nothing is lost. Counted
    from GitHub, so it holds across sessions and machines. An issue filed with `--owner-asked` is never refused by the
    limit. [new]
@@ -116,12 +126,16 @@ Runs on each issue event for that issue, and once a day for every open issue. Cl
   issue changes; when the issue keeps every rule, the comment says so. [kept]
 - On an issue event, an issue with no comment yet whose only findings are *missing* is left alone, so an issue being
   set up isn't nagged. The daily run reports those too. [kept]
-- **Known debt:** a project may keep a file listing findings that existed when it adopted the harness, by issue and
-  rule. A listed finding is reported, not failed. A listed finding that no longer occurs must be removed from the
-  file, so the list only shrinks. [new]
+- **Known debt:** a project may keep a file, at `knownDebt`, listing findings that existed when it adopted the
+  harness: a JSON array of `{ "issue": <number>, "rule": "<rule id>" }`, sorted by issue then rule. A listed finding
+  is reported, not failed. A listed finding that no longer occurs fails the run, with the fix "remove this entry", so
+  the list only shrinks. `check --live --record-debt` writes the file from today's findings, and only when the file
+  doesn't exist yet. It writes a file in the repo, so the project keeps it for the owner. [new]
 - The daily run also reports:
   - labels on GitHub that differ from the config, as the changes the label sync would make; [kept]
-  - an issue with the `claim` status and no activity for longer than the claim's hours: a likely abandoned claim; [new]
+  - an issue with the `claim` status and no activity for longer than the claim's hours: a likely abandoned claim.
+    Activity is the latest of: the event that added the claim status, and any comment that isn't the check's own;
+    [new]
   - an issue with a `date` section due within its warning days, or past due. [new]
 - The CI job fails when an issue breaks a rule outside the known debt. [kept, with known debt]
 
@@ -163,6 +177,11 @@ The issue conventions every repo of the owner's shares (decision 0007), shipped 
 uses it as is and adds its `area` family and any extra kind; a change here reaches every repo that updates the harness.
 Each finding the preset's rules raise quotes this section, by link to the harness's tagged version. [new]
 
+**How a project uses it.** The harness exports `housePreset`. A project's config sets
+`issues: housePreset({ areas, kinds, protectedLabels, knownDebt })`: `areas` is required (each `{ value, about }`),
+the rest optional. Extra `kinds` join the preset's (a project's own kind, such as kesi-split's obligation). The
+preset sets every other field of section 1, its rules file being this section, quoted at the installed tag.
+
 **Rules, in words:**
 
 - Every issue has exactly one type, priority, status and who label, and one or more area labels.
@@ -203,6 +222,37 @@ is" below; each is under 100 characters. A project gives each of its areas its o
 | `chore` | Upkeep, tooling or housekeeping | What\*, Definition of done\*, Context\* |
 | `decision` | A call that is the owner's | Question\*, Options\*, Recommendation, Decision, Definition of done\* |
 | `spike` | A question to answer from research before deciding or building | Question\*, Where the findings go\*, Definition of done\*, Context\* |
+
+**Each section's id and description**, the description being the form's help text. The id is the label in lower
+case with dashes.
+
+| Section | Description |
+| --- | --- |
+| Goal | The outcome this umbrella's issues add up to. |
+| What | The change to make, and where. |
+| Question | The question in one line, and why it came up. |
+| User story | As a ‹role›, I want ‹capability›, so that ‹benefit›. |
+| What happens | What you saw, with the exact error or output. |
+| Steps to reproduce | The smallest steps that show it, numbered. |
+| Acceptance criteria | A checklist of EARS requirements: The / When / While / If / Where … shall … |
+| Options | Each option with what it costs and what it gives. |
+| Recommendation | The option an agent would pick, and why. |
+| Decision | The owner's answer, dated (owner, YYYY-MM-DD). |
+| Where the findings go | The repo file that will hold what's found; not the comments. |
+| Definition of done | A checklist: each item an outcome someone can check, naming its proof. |
+| Context | Why this exists and what a newcomer needs: links, related issues, what was tried. |
+| Where to look | Files, lines, logs or queries that point at the cause. |
+| Notes | Anything else worth knowing. |
+
+**Checklist sections:** Acceptance criteria and Definition of done are `items` sections whose form starts with
+`- [ ] `. Acceptance criteria's pattern: each item starts with *The*, *When*, *While*, *If* or *Where* and contains the
+word *shall*: `/^(The|When|While|If|Where)\b.*\bshall\b/`.
+
+**The rest of section 1:** `labelSeparator` `": "`; `parentKind` `umbrella`; `titlePrefix`
+`/^\s*(?:\[[^\]]*\]|[A-Za-z][\w-]*(?:\([^)]*\))?:)\s/` (`Bug: x`, `[task] x`, `feat(x): y`); `forms` in
+`.github/ISSUE_TEMPLATE/`, each opening with `# Generated by agent-harness from the house preset; don't edit it.`;
+`claim`, `triage` and `limits` as under "Claims and limits" above. No date section and no protected label: those are
+a project's own.
 
 - **User story:** "As a ‹role›, I want ‹capability›, so that ‹benefit›."
 - **Acceptance criteria:** a checklist; each item an EARS requirement, starting with *The*, *When*, *While*, *If* or

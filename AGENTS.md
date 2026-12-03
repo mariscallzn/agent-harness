@@ -4,8 +4,8 @@ agent-harness is the owner's shared set of checks and commands that keep AI agen
 any of his repos. It starts with one part, **issues**: one checked way to file and keep GitHub issues. Projects install
 it and add their own config on top.
 
-**Status: scaffold.** No code yet. The first work is building the issues part as `docs/parts/issues.md` describes,
-starting from keepsyear-agent's issue tool.
+Where the work stands is in this repo's GitHub issues, under the
+[issues-part umbrella](https://github.com/mariscallzn/agent-harness/issues/1): not in this file, which would go stale.
 
 ## Where each fact lives
 
@@ -16,7 +16,7 @@ Every fact has one home. Elsewhere, link to it; never restate it.
 | What the harness is, its shape, and why | `docs/decisions/`, one numbered file per decision |
 | What each part does: its config, rules and commands | `docs/parts/<part>.md`, one file per part; code follows it |
 | How to work in this repo: layout, principles, flow | This file |
-| How a project installs and configures it | `README.md` (written when the first part ships) |
+| How a project installs and configures it | `README.md` |
 | A project's kinds, labels, limits and names | That project's `agent-harness.config.ts`, never this repo |
 | Tasks | This repo's GitHub issues, filed with the harness itself (decision 0006) |
 
