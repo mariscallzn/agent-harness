@@ -1,7 +1,8 @@
 /** No classes under `src/` (decision 0008, AGENTS.md's KISS): plain functions, and objects of functions. */
 import { codeLines, typescript, type Rule } from "./source.ts";
 
-const CLASS = /\bclass(?:\s+[A-Za-z_$][\w$]*)?(?:\s+extends\b[^{]*)?\s*\{/;
+/** `class`, then anything but a statement's or a key's end up to its body: names, `<T>`, `extends`, `implements`. */
+const CLASS = /\bclass\b[^;=(){}:]*\{/;
 
 export const noClasses: Rule = ({ src }) =>
   typescript(src)

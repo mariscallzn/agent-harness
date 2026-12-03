@@ -92,8 +92,8 @@ test("a source file needs a test at its mirror path, unless it only declares typ
     [{ path: "tests/parts/issues/domain/tested.test.ts", text: "" }],
   );
   assert.deepEqual(testPerFile(tree), [
-    `${D}/untested.ts: has no test; write tests/parts/issues/domain/untested.test.ts, or keep the file to types only`,
-    "src/cli/main.ts: has no test; write tests/cli/main.test.ts, or keep the file to types only",
+    `${D}/untested.ts: has no test; write tests/parts/issues/domain/untested.test.ts, or make it declare types only (import type, export type)`,
+    "src/cli/main.ts: has no test; write tests/cli/main.test.ts, or make it declare types only (import type, export type)",
   ]);
 });
 
@@ -161,5 +161,45 @@ test("no file under src/ declares a class; the word in a comment or a string doe
   assert.deepEqual(noClasses(tree), [
     `${D}/a.ts: declares a class; write plain functions and objects of functions instead (decision 0008)`,
     `${D}/b.ts: declares a class; write plain functions and objects of functions instead (decision 0008)`,
+  ]);
+});
+
+test("a function's length holds for wrapped signatures, object methods and getters, but not for types", () => {
+  const body = (n: number, indent = "  "): string => lines(n, indent);
+  const text = [
+    `export function destructured({\n  alpha,\n  beta,\n}: Options): string {\n${body(60)}\n}`,
+    `export function generic<\n  T,\n>(a: T): T {\n${body(60)}\n}`,
+    `export const tracker = {\n  async create(\n    a: string,\n  ): Promise<void> {\n${body(60, "    ")}\n  },\n  get value() {\n${body(3, "    ")}\n  },\n};`,
+    `export const HANDLERS: Record<string, (a: string) => string> = {\n${body(65)}\n};`,
+    `export const chained = first(() => {\n${body(10)}\n}).then((x) => {\n${body(10)}\n});`,
+  ].join("\n\n");
+  assert.deepEqual(
+    functionLengths(text).map((f) => f.lines),
+    // destructured, generic, the wrapped method, the getter, then each chained function on its own: no type, no object
+    [65, 64, 64, 5, 12, 12],
+  );
+});
+
+test("a comment opener in a string, or a backtick or slash in a regex, hides no code from the rules", () => {
+  const D = "src/parts/issues/domain";
+  const hidden = 'import fs from "node:fs";\nexport class Store {}';
+  const tree = planted([
+    { path: `${D}/glob.ts`, text: `export const GLOB = "docs/*.md";\n${hidden}\n/** a comment */` },
+    { path: `${D}/fence.ts`, text: `export const parts = (s: string) => s.split(/\`\`\`/);\n${hidden}` },
+    { path: `${D}/slash.ts`, text: `export const path = /[^/]+\\/x/;\n${hidden}` },
+    {
+      path: `${D}/nested.ts`,
+      text: "export const t = (xs: string[]) => `a ${xs.map((x) => `it's ${x}`)}\nb`;\n" + hidden,
+    },
+    { path: `${D}/kinds.ts`, text: "export class A implements B {}\nexport class C<T> {}" },
+  ]);
+  const files = (rule: Rule): string[] => rule(tree).map((v) => v.split(":")[0]!);
+  assert.deepEqual(files(layers), [`${D}/glob.ts`, `${D}/fence.ts`, `${D}/slash.ts`, `${D}/nested.ts`]);
+  assert.deepEqual(files(noClasses), [
+    `${D}/glob.ts`,
+    `${D}/fence.ts`,
+    `${D}/slash.ts`,
+    `${D}/nested.ts`,
+    `${D}/kinds.ts`,
   ]);
 });
