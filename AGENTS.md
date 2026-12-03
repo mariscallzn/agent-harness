@@ -68,6 +68,12 @@ Purity over speed. Each principle names the check that holds it: a rule in `test
 
 - Issue → branch → PR. Never commit to `main`; the owner approves every merge.
 - `npm run check`, `npm run format:check` and `npm test` pass before a PR is ready.
+- **What agents decide, and what they ask (owner, 2026-12-03).** Agents decide wording themselves: label and family
+  descriptions, issue-form names and help texts, and the phrasing of messages and findings. They list each one in the
+  PR under a heading **Wording decided**, so the owner can change any at review; once merged, the wording's home is the
+  spec or the code where it landed, not that list. For anything else the spec or the issue doesn't settle (behaviour,
+  safety, structure, a config field's shape or whether it's required, a rule, or what a project must configure), they
+  stop and ask the owner.
 - The owner doesn't open GitHub: he works through conversations with Claude. Write every issue and PR so someone with
   no access to any chat can pick it up, and when reporting to him, name each issue or PR in plain English with a link,
   never by its number alone.
