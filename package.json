@@ -25,8 +25,13 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "check": "tsc --noEmit",
     "test": "node --test 'tests/**/*.test.ts'",
-    "format": "prettier --write \"{src,tests}/**/*.ts\"",
-    "format:check": "prettier --check \"{src,tests}/**/*.ts\""
+    "format": "prettier --write \"{src,tests}/**/*.ts\" agent-harness.config.ts",
+    "format:check": "prettier --check \"{src,tests}/**/*.ts\" agent-harness.config.ts",
+    "issue:new": "node src/cli/main.ts issues new",
+    "issues:check": "node src/cli/main.ts issues check",
+    "issues:forms": "node src/cli/main.ts issues forms",
+    "issues:tree": "node src/cli/main.ts issues tree",
+    "labels:sync": "node src/cli/main.ts issues labels-sync"
   },
   "devDependencies": {
     "@types/node": "26.6.10",

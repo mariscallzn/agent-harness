@@ -39,6 +39,8 @@ The layers and what each may import are decision 0008; `tests/architecture.test.
 | `tests/` | One test file per source file, at the same path under `tests/`, except a file that only declares types (a port, or a domain file with no runtime code); plus `tests/architecture.test.ts` and its rules in `tests/architecture/` |
 | `dist/` | Compiled JavaScript, made by `npm run build`, never edited by hand (decision 0003) |
 | `.github/workflows/` | This repo's CI, and the reusable workflows projects call (decision 0004) |
+| `agent-harness.config.ts` | This repo's own issues config, its project layer (decision 0006); nothing in `src/` reads it |
+| `.github/ISSUE_TEMPLATE/` | This repo's issue forms, made by `npm run issues:forms`, never edited by hand |
 
 Code moves to `src/core/` only when a second part needs it.
 

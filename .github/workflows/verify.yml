@@ -1,5 +1,6 @@
 # This repo's CI: on every pull request and every push to main, the types, the formatting and the tests pass on
-# Node 24, and the committed dist/ is exactly what `npm run build` makes from src/ (decisions 0003 and 0005).
+# Node 24, this repo's own issue forms and rules hold (`issues check`, decision 0006), and the committed dist/ is
+# exactly what `npm run build` makes from src/ (decisions 0003 and 0005).
 name: verify
 
 on:
@@ -23,6 +24,7 @@ jobs:
       - run: npm run check
       - run: npm run format:check
       - run: npm test
+      - run: npm run issues:check
       - name: dist/ matches src/
         run: |
           npm run build
