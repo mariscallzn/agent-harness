@@ -29,12 +29,14 @@ Every fact has one home. Elsewhere, link to it; never restate it.
 
 ## Layout
 
+The layers and what each may import are decision 0008; `tests/architecture.test.ts` holds them.
+
 | Path | What goes there |
 | --- | --- |
-| `src/core/` | Code two or more parts share: the finding format, config loading, the GitHub client, the ratchet |
-| `src/parts/<part>/` | One part (decision 0001): its engine and its commands |
-| `src/cli/` | The `agent-harness` command: reads the part and action and hands over (decision 0004) |
-| `tests/` | Mirrors `src/`: `tests/core/`, `tests/parts/<part>/` |
+| `src/core/<layer>/` | Code two or more parts share, in the same layers as a part |
+| `src/parts/<part>/<layer>/` | One part (decision 0001), in four layers: `domain/`, `ports/`, `use-cases/`, `adapters/` |
+| `src/cli/` | The `agent-harness` command: the composition root (decisions 0004 and 0008) |
+| `tests/` | One test file per source file, at the same path under `tests/`; plus `tests/architecture.test.ts` |
 | `dist/` | Compiled JavaScript, made by `npm run build`, never edited by hand (decision 0003) |
 | `.github/workflows/` | This repo's CI, and the reusable workflows projects call (decision 0004) |
 
@@ -47,11 +49,11 @@ Purity over speed. Each principle will name the check that holds it once the che
 - **Single responsibility:** one file, one job; functions under 60 lines.
 - **Open/closed:** data drives code. A new kind of issue or label is a project's config entry; a new rule is added to
   a list, not by editing what runs the list.
-- **Dependency rule:** dependencies point inward. Parts import `src/core/`; core imports no part; only the GitHub client
-  reaches GitHub.
+- **Dependency rule (Clean Architecture):** dependencies point inward, layer by layer, as decision 0008 states;
+  `tests/architecture.test.ts` holds it.
 - **DRY:** every fact and rule has one home; pointers, not copies, in code and docs.
-- **KISS:** plain functions and composition, no classes unless needed, no `utils` or `helpers` files, no abstraction
-  before a second use.
+- **KISS:** plain functions and composition, no classes (decision 0008), no `utils` or `helpers` files, no
+  abstraction before a second use.
 - **Consistency:** the same pattern everywhere. A new file follows the files of its kind.
 - **Nothing project-specific:** no project's names, labels or data outside test fixtures (decision 0002).
 

@@ -2,7 +2,8 @@
 
 This is the one description of what the issues part does. Code and tests follow it. Where code and this file disagree,
 this file wins: fix the code, or change this file first with the owner's go. Why the harness is shaped as it is lives
-in [`docs/decisions/`](../decisions/); what each project chooses lives in that project's `agent-harness.config.ts`.
+in [`docs/decisions/`](../decisions/); what each project chooses lives in that project's `agent-harness.config.ts`. The
+issue conventions every repo shares are the house preset, in section 6 of this file (decision 0007).
 
 **Origin.** The part starts as the issue tool of keepsyear-agent (`harness/`, at commit `05c381b` of its `main`).
 Each behaviour below is marked:
@@ -14,7 +15,8 @@ Each behaviour below is marked:
 ## 1. What a project gives it
 
 A project's `agent-harness.config.ts` has an `issues` section (decision 0004). The part reads nothing about a project
-from anywhere else. The section holds:
+from anywhere else. A project normally starts from the house preset (section 6) and adds only its own: its areas, and
+any extra kind. The section holds:
 
 | Field | What it is | |
 | --- | --- | --- |
@@ -29,7 +31,7 @@ from anywhere else. The section holds:
 | `forms` | The folder of generated issue forms and the comment that opens each | [kept] |
 | `claim` | The status value that marks an issue as taken (e.g. `in-progress`), and after how many hours without activity a claim counts as stale | [new] |
 | `triage` | The status value an agent's own issue gets (e.g. `needs-refinement`) | [new] |
-| `limits` | How many issues one filer may create in a window of hours (e.g. 10 in 12) | [new] |
+| `limits` | How many issues one filer may create on its own in a window of hours (e.g. 10 in 12) | [new] |
 
 **Sections.** Each section of a kind has an id, a label (its `### <label>` heading), a one-line description, whether
 it's required, and optionally:
@@ -90,8 +92,10 @@ Claude sessions can't reach GitHub's GraphQL API. [kept]
    punctuation), the tool comments on that issue with the new text and prints its number and link instead of
    creating. [new]
 5. **Keeps the limit.** If this filer's line already appears on as many issues as `limits` allows within its window,
-   the tool refuses and says when the window frees up. Counted from GitHub, so it holds across sessions and machines.
-   [new]
+   counting only issues filed without `--owner-asked`, the tool refuses. Its message says when the window frees up and
+   tells the agent to list what it would have filed in a comment on the issue it holds, so nothing is lost. Counted
+   from GitHub, so it holds across sessions and machines. An issue filed with `--owner-asked` is never refused by the
+   limit. [new]
 6. `--dry-run` prints the title, labels, parent and body, the duplicate it would comment on, and the count against the
    limit, then stops. It calls GitHub only to read. [changed: also shows the duplicate and the limit]
 7. Otherwise it looks up the parent, judges again with the parent's real kind, and creates the issue with its labels
@@ -151,10 +155,60 @@ tool to be the only way in also blocks raw `gh issue` and `gh label` writes in i
 
 The harness repo files and checks its own issues with this part (decision 0006). Its own `agent-harness.config.ts` sits
 at its root and is its project layer like any other; nothing in `src/` reads it, and the tests use their own fixtures.
+It uses the house preset as is, with the areas `core`, `issues`, `cli`, `ci` and `docs` (owner, 2026-12-02).
 
-## 6. Open questions for the owner
+## 6. The house preset
 
-1. **The limit's window.** "10 issues per session" is counted as 10 per filer within 12 hours, because a session
-   leaves no trace the tool can count on GitHub. Keep 12 hours, or another window?
-2. **The harness repo's own kinds and labels.** Proposed: the same as kesi-split's (umbrella, feature, bug, tech-debt,
-   chore, decision, spike; priority, status, who), with areas `core`, `issues`, `cli`, `ci`, `docs`; no obligations.
+The issue conventions every repo of the owner's shares (decision 0007), shipped as data in the issues part. A project
+uses it as is and adds its `area` family and any extra kind; a change here reaches every repo that updates the harness.
+Each finding the preset's rules raise quotes this section, by link to the harness's tagged version. [new]
+
+**Rules, in words:**
+
+- Every issue has exactly one type, priority, status and who label, and one or more area labels.
+- Every required section of the issue's type is filled.
+- Every issue but an umbrella has exactly one parent, and the parent is an umbrella.
+- No title starts with a prefix: the type is a label.
+- Every issue carries its context: the owner works through conversations with Claude and doesn't open GitHub, so an
+  issue must make sense to someone with no access to any chat.
+- Code issues state a user story and acceptance criteria in EARS; every other issue has a definition of done.
+- No issue holds a card number, an account number or a key.
+
+**Label style:** family and value joined by `": "`: `type: bug`, `status: ready`.
+
+**Families:**
+
+| Family | Per issue | Color | Values |
+| --- | --- | --- | --- |
+| `type` | one | `5319e7` | the kinds below |
+| `priority` | one | `d93f0b` | `P0` now: broken or blocking · `P1` next · `P2` soon · `P3` someday |
+| `status` | one | `fbca04` | `needs-refinement` waits for the owner's answers · `ready` can start · `in-progress` claimed · `blocked` waits on another issue or something outside |
+| `who` | one | `1d76db` | `owner` · `claude` (a Claude Code session) · `agy` (Antigravity: research only, never code) · `phone-agent` (with the owner's approval) |
+| `area` | one or more | `0e8a16` | the project's own |
+
+**Label descriptions:** each label's description is its value's text above, or for a `type` label its kind's "What it
+is" below; each is under 100 characters. A project gives each of its areas its own description.
+
+**Claims and limits:** `in-progress` marks a claim, stale after 24 hours without activity; an agent's own issue gets
+`needs-refinement`; 10 issues per filer on its own in 12 hours.
+
+**Kinds and their sections** (* required). The parent kind is `umbrella`.
+
+| Kind | What it is | Sections |
+| --- | --- | --- |
+| `umbrella` | Groups the issues of one outcome | Goal\*, Definition of done\*, Context\* |
+| `feature` | A new capability | User story\*, Acceptance criteria\*, Context\*, Notes |
+| `bug` | Something that worked, or should, and doesn't | User story\*, What happens\*, Steps to reproduce\*, Acceptance criteria\*, Context\*, Where to look |
+| `tech-debt` | Works, but breaks a rule or carries risk; no change users see | User story\*, Acceptance criteria\*, Context\*, Where to look |
+| `chore` | Upkeep, tooling or housekeeping | What\*, Definition of done\*, Context\* |
+| `decision` | A call that is the owner's | Question\*, Options\*, Recommendation, Decision, Definition of done\* |
+| `spike` | A question to answer from research before deciding or building | Question\*, Where the findings go\*, Definition of done\*, Context\* |
+
+- **User story:** "As a ‹role›, I want ‹capability›, so that ‹benefit›."
+- **Acceptance criteria:** a checklist; each item an EARS requirement, starting with *The*, *When*, *While*, *If* or
+  *Where* and containing *shall*: "When ‹trigger›, the ‹system› shall ‹response›."
+- **Definition of done:** a checklist; each item an outcome someone can check, naming its proof (a receipt, a link, a
+  merged PR, a file).
+- **Context:** why the issue exists and what a newcomer needs (links, related issues, what was tried), enough that no
+  chat is needed.
+- **Where the findings go:** the repo file that will hold what's found; not the comments.
