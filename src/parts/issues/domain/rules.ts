@@ -10,7 +10,7 @@ import { quoted, RULE_IDS, type IssueFinding, type RuleId } from "./finding.ts";
 import { named, type Issue } from "./issue.ts";
 import { allFamilies, isProtected, kindOf, labelName } from "./labels.ts";
 import { secretsIn } from "./secrets.ts";
-import { formatProblem } from "./section-format.ts";
+import { formatProblem, matches } from "./section-format.ts";
 
 type Found = Omit<IssueFinding, "rule">;
 type Rule = (issue: Issue, config: IssuesConfig) => Found[];
@@ -90,7 +90,7 @@ const parent: Rule = (issue, config) => {
 };
 
 const title: Rule = (issue, config) => {
-  if (!config.titlePrefix.test(issue.title)) return [];
+  if (!matches(config.titlePrefix, issue.title)) return [];
   const why = `${named(issue)}'s title "${issue.title}" starts with a prefix`;
   return [{ why, source: quoted(config, "title"), fix: "drop the prefix; the kind is a label", missing: false }];
 };

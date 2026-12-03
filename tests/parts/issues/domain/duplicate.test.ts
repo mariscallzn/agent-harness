@@ -17,4 +17,9 @@ test("the open issue whose title matches is the duplicate; none matching is null
   assert.deepEqual(duplicateOf("fix: THE login page.", open), open[1]);
   assert.equal(duplicateOf("Fix the login pages", open), null);
   assert.equal(duplicateOf("anything", []), null);
+  assert.equal(
+    duplicateOf("???", [{ number: 8, title: "!!!", url: "u8" }]),
+    null,
+    "no letters or digits match nothing",
+  );
 });

@@ -10,5 +10,5 @@ export type Titled = {
 };
 /** The title as it is compared: `Fix: the Login page!` reads `fix the login page`. */
 export declare const comparable: (title: string) => string;
-/** The open issue whose title matches, or null when none does. */
+/** The open issue whose title matches, or null when none does; a title of no letters or digits matches none. */
 export declare const duplicateOf: (title: string, open: Titled[]) => Titled | null;

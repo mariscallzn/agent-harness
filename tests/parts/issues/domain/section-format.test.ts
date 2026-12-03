@@ -35,6 +35,15 @@ test("with a pattern, each item's text after the box matches it", () => {
   });
 });
 
+test("a pattern with the g or y flag is tested the same for every item", () => {
+  const sticky: Section = { ...base, items: { pattern: /shall/g } };
+  assert.equal(formatProblem("- [ ] It shall a\n- [ ] It shall a\n- [ ] It shall a", sticky), null);
+  assert.equal(
+    formatProblem("- [ ] It will", { ...base, items: { pattern: /shall/y } })?.what,
+    "has 1 of 1 items not matching /shall/y",
+  );
+});
+
 test("a date section holds one date; a section with no format keeps any text", () => {
   assert.equal(formatProblem("2026-12-05", due), null);
   assert.deepEqual(formatProblem("next week", due), {

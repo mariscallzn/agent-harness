@@ -37,6 +37,11 @@ test("activity is the latest of the claim label's event and any comment but the 
 test("a claim is stale after more than the claim's hours without activity, or with none on record", () => {
   assert.equal(staleLine(issue, ago(24), ISSUES, NOW), null);
   assert.equal(
+    staleLine(issue, ago(24.5), ISSUES, NOW),
+    "#4 Search: claimed (`status:in-progress`) with no activity for 24 hours; likely abandoned",
+    "past the hours by any amount",
+  );
+  assert.equal(
     staleLine(issue, ago(25), ISSUES, NOW),
     "#4 Search: claimed (`status:in-progress`) with no activity for 25 hours; likely abandoned",
   );

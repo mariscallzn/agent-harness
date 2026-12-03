@@ -5,13 +5,12 @@
  */
 import type { IssuesConfig } from "./config.ts";
 import { filerOf } from "./filer.ts";
+import { HOUR } from "./time.ts";
 
 /** An issue as the limit sees it: when it was created and its body, whose last line names its filer. */
 export type Created = { number: number; created: Date; body: string };
 /** Where a filer stands: how many it filed on its own in the window, the most it may, and when a place frees up. */
 export type Standing = { who: string; count: number; max: number; hours: number; freesAt: Date | null };
-
-const HOUR = 60 * 60 * 1000;
 
 /** When the window that ends now began: the issues created since then count. */
 export const windowStart = (config: IssuesConfig, now: Date): Date =>

@@ -9,7 +9,7 @@ import { quoted, RULE_IDS } from "./finding.js";
 import { named } from "./issue.js";
 import { allFamilies, isProtected, kindOf, labelName } from "./labels.js";
 import { secretsIn } from "./secrets.js";
-import { formatProblem } from "./section-format.js";
+import { formatProblem, matches } from "./section-format.js";
 const labelCounts = (issue, config) => allFamilies(config).flatMap((f) => {
     const names = f.values.map((v) => labelName(config, f.name, v.value));
     const n = issue.labels.filter((l) => names.includes(l)).length;
@@ -85,7 +85,7 @@ const parent = (issue, config) => {
     return [{ why, source, fix: `move it under an issue of kind ${top}`, missing: false }];
 };
 const title = (issue, config) => {
-    if (!config.titlePrefix.test(issue.title))
+    if (!matches(config.titlePrefix, issue.title))
         return [];
     const why = `${named(issue)}'s title "${issue.title}" starts with a prefix`;
     return [{ why, source: quoted(config, "title"), fix: "drop the prefix; the kind is a label", missing: false }];

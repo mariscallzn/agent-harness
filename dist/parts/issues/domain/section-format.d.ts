@@ -4,6 +4,8 @@
  * `YYYY-MM-DD`, that names a real day. Pure.
  */
 import type { Section } from "./config.ts";
+/** Does the pattern match the text? Tested without the state a `g` or `y` flag keeps between calls. */
+export declare const matches: (pattern: RegExp, text: string) => boolean;
 /** The day a `YYYY-MM-DD` text names, at midnight UTC, or null when it isn't one or names no real day. */
 export declare function dayOf(text: string): Date | null;
 /** How a filled section's text breaks its format, and the fix; null when it keeps it or has none. */

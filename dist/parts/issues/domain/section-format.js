@@ -1,5 +1,7 @@
 const ITEM = /^- \[[ x]\] (.+)$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** Does the pattern match the text? Tested without the state a `g` or `y` flag keeps between calls. */
+export const matches = (pattern, text) => new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, "")).test(text);
 /** The day a `YYYY-MM-DD` text names, at midnight UTC, or null when it isn't one or names no real day. */
 export function dayOf(text) {
     const m = DATE.exec(text.trim());
@@ -26,7 +28,7 @@ export function formatProblem(text, section) {
     if (section.items === true)
         return null;
     const { pattern } = section.items;
-    const off = lines.filter((l) => !pattern.test(ITEM.exec(l)[1])).length;
+    const off = lines.filter((l) => !matches(pattern, ITEM.exec(l)[1])).length;
     if (!off)
         return null;
     return { what: `has ${off} of ${lines.length} items not matching ${pattern}`, fix: `write each item to match it` };

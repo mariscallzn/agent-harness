@@ -91,6 +91,14 @@ test("the daily run reports the changes the label sync would make; an issue even
   assert.deepEqual(live(tracker, 1).lines, ["every rule holds"]);
 });
 
+test("what the run prints goes to CI's log, so a secret in a title is blanked there too", () => {
+  const token = ["ghp", "g".repeat(36)].join("_");
+  const { tracker } = fakeTracker([umbrella(), task(2, { title: `Bug: ${token}` })], LABELS);
+  const r = live(tracker, null);
+  assert.ok(r.lines.every((l) => !l.includes(token)));
+  assert.equal(r.lines[0], "#2 Bug: [secret]");
+});
+
 test("a finding listed as known debt is reported, not failed, and still gets its comment", () => {
   const { tracker, writes } = fakeTracker([umbrella(), task(2, { title: "Bug: x" })], LABELS);
   const files = memoryFiles({ [DEBT]: '[{ "issue": 2, "rule": "title" }]' }).repo;

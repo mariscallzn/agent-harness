@@ -80,6 +80,13 @@ test("rule 6, title: no title matches titlePrefix", () => {
   for (const t of ["Bake at 180: 20 minutes", "Fix the 3:00 cron"]) assert.deepEqual(whys({ ...good(), title: t }), []);
 });
 
+test("a title prefix with the g flag judges every issue alike", () => {
+  const config = { ...ISSUES, titlePrefix: /^Bug:/g };
+  const prefixed = { ...good(), title: "Bug: x" };
+  assert.equal(issueFindings(prefixed, config).length, 1);
+  assert.equal(issueFindings(prefixed, config).length, 1);
+});
+
 test("every finding names its rule by id", () => {
   const bad = { ...good(), title: "Bug: x", labels: [...TASK, "stray"], parent: null, body: "" };
   assert.deepEqual(

@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { secretsIn, SHAPES } from "../../../../src/parts/issues/domain/secrets.ts";
+import { redacted, secretsIn, SHAPES } from "../../../../src/parts/issues/domain/secrets.ts";
 
 const join = (...parts: string[]): string => parts.join("");
 
@@ -32,6 +32,25 @@ test("a card number is 13 to 19 digits, spaces or dashes allowed between, passin
   assert.deepEqual(secretsIn("card 4111 1111 1111 1112"), [], "fails the Luhn check");
   assert.deepEqual(secretsIn("id 411111111111"), [], "12 digits are too few");
   assert.deepEqual(secretsIn("id 41111111111111111111"), [], "20 digits are too many, and no part of them counts");
+});
+
+test("a card number is found beside other numbers: an expiry or code after it, a date before, wide spacing", () => {
+  assert.deepEqual(secretsIn("card 4111 1111 1111 1111 12/27"), ["a card number"]);
+  assert.deepEqual(secretsIn("4111111111111111 123"), ["a card number"]);
+  assert.deepEqual(secretsIn("charged 2026-12-03 4111 1111 1111 1111"), ["a card number"]);
+  assert.deepEqual(secretsIn("4111  1111  1111  1111"), ["a card number"]);
+});
+
+test("a token may follow an underscore, but not a letter or digit", () => {
+  assert.deepEqual(secretsIn(join("MY_KEY_", "AKIA", "IOSFODNN7EXAMPLE")), ["an AWS access key"]);
+  assert.deepEqual(secretsIn(join("my_token_is_", "ghp_", "d".repeat(36))), ["a GitHub token"]);
+  assert.deepEqual(secretsIn(join("xAKIA", "IOSFODNN7EXAMPLE")), []);
+});
+
+test("redacted blanks every secret and keeps the rest of the text", () => {
+  const token = join("ghp", "_", "e".repeat(36));
+  assert.equal(redacted(`use ${token} and 4111 1111 1111 1111 12/27.`), "use [secret] and [secret] 12/27.");
+  assert.equal(redacted("nothing here 2026-12-03"), "nothing here 2026-12-03");
 });
 
 test("text that names a format, short tokens and ordinary words hold no secret", () => {

@@ -13,6 +13,6 @@ export const comparable = (title: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** The open issue whose title matches, or null when none does. */
+/** The open issue whose title matches, or null when none does; a title of no letters or digits matches none. */
 export const duplicateOf = (title: string, open: Titled[]): Titled | null =>
-  open.find((o) => comparable(o.title) === comparable(title)) ?? null;
+  comparable(title) ? (open.find((o) => comparable(o.title) === comparable(title)) ?? null) : null;

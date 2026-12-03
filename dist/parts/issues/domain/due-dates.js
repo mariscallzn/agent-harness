@@ -5,9 +5,9 @@
 import { parseBody } from "./body.js";
 import { kindOf } from "./labels.js";
 import { dayOf } from "./section-format.js";
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY, utcDay } from "./time.js";
 /** Whole days from today (UTC) to `day`: 0 today, negative when past. */
-const daysFrom = (now, day) => Math.round((day.getTime() - Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) / DAY);
+const daysFrom = (now, day) => Math.round((day.getTime() - utcDay(now).getTime()) / DAY);
 const when = (days) => days === 0 ? "today" : days > 0 ? `in ${days} day${days > 1 ? "s" : ""}` : `${-days} day${days < -1 ? "s" : ""} ago`;
 /** One line for each date section due within its warning days or past, issue by issue. */
 export function dueLines(issues, config, now) {

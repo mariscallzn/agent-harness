@@ -143,7 +143,7 @@ test("an open issue with the same title, compared loosely, gets the new body as 
   assert.deepEqual(r, {
     ok: true,
     lines: [
-      "#2 has the same title, so created nothing: its body is a comment there",
+      "#2 https://example.test/issues/2 has the same title, so created nothing: its body is a comment there",
       "https://example.test/issues/2#comment",
     ],
   });

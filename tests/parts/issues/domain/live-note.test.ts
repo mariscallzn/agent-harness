@@ -39,6 +39,14 @@ test("an issue event leaves alone an issue with no comment whose findings are al
   assert.equal(judgement([missing], commented, true, ISSUES).write, noteText([missing], ISSUES));
 });
 
+test("a secret a finding quotes, as from a title, is blanked in the comment", () => {
+  const token = ["ghp", "f".repeat(36)].join("_");
+  const quoting = { ...wrong, why: `#2's title "Bug: use ${token}" starts with a prefix` };
+  const text = noteText([quoting], ISSUES);
+  assert.ok(!text.includes(token));
+  assert.match(text, /title "Bug: use \[secret\]" starts with a prefix/);
+});
+
 test("a rules file that is a link is named as a link", () => {
   const linked = { ...ISSUES, rulesFile: "https://example.test/rules#6" };
   assert.match(noteText([wrong], linked), /breaks a rule of \[the issue rules\]\(https:\/\/example\.test\/rules#6\):/);

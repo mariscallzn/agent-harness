@@ -47,6 +47,25 @@ function familyProblems(f, config) {
             .map((v) => `${field}: "${v.value}"'s description is over ${ABOUT_MAX} characters; shorten it`),
     ];
 }
+/** The flags `new` takes besides one per family and one per section: a section or family may not take their names. */
+const OWN_FLAGS = ["title", "parent", "filed-by", "owner-asked", "dry-run"];
+/** What is wrong with the names `new` turns into flags, and with the quoted sentences. */
+function flagAndSentenceProblems(config) {
+    const taken = [...OWN_FLAGS, ...config.families.map((f) => f.name)];
+    const sections = config.kinds.flatMap((k) => k.sections.map((s) => ({ kind: k.id, id: s.id })));
+    const keys = ["labels", "sections", "sectionFormat", "parent", "title", "secrets", "forms"];
+    return [
+        ...config.families
+            .filter((f) => OWN_FLAGS.includes(f.name))
+            .map((f) => `families: "${f.name}" is a flag of \`new\` already; name the family otherwise`),
+        ...sections
+            .filter((s) => taken.includes(s.id))
+            .map((s) => `kinds: "${s.kind}": section id "${s.id}" is a flag of \`new\` already; name the section otherwise`),
+        ...keys
+            .filter((k) => typeof config.sentences?.[k] !== "string" || !config.sentences[k].trim())
+            .map((k) => `sentences.${k}: is missing; quote the sentence of the rules file it breaks`),
+    ];
+}
 /** What is wrong with the fields the part's own steps read: the status and who families, the claim, triage, limits. */
 function stepProblems(config) {
     const values = (name) => family(config, name)?.values.map((v) => v.value) ?? [];
@@ -79,5 +98,6 @@ export function configProblems(config) {
             .filter((p) => !p.replace(/\*$/, "").trim())
             .map(() => "protectedLabels: an entry is empty; name the label, or its start followed by *"),
         ...stepProblems(config),
+        ...flagAndSentenceProblems(config),
     ];
 }

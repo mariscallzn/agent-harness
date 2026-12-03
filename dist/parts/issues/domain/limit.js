@@ -1,5 +1,5 @@
 import { filerOf } from "./filer.js";
-const HOUR = 60 * 60 * 1000;
+import { HOUR } from "./time.js";
 /** When the window that ends now began: the issues created since then count. */
 export const windowStart = (config, now) => new Date(now.getTime() - config.limits.hours * HOUR);
 /** Where `who` stands, from the issues created in the window (others are left out). */

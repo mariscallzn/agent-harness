@@ -53,11 +53,9 @@ export function newIssue(draft, config, tracker, clock) {
     if (draft.dryRun)
         return dryRun(issue, draft, same, stand);
     if (same) {
-        const url = tracker.comment(same.number, issue.body);
-        return {
-            ok: true,
-            lines: [`#${same.number} has the same title, so created nothing: its body is a comment there`, url],
-        };
+        const comment = tracker.comment(same.number, issue.body);
+        const why = `#${same.number} ${same.url} has the same title, so created nothing: its body is a comment there`;
+        return { ok: true, lines: [why, comment] };
     }
     if (!draft.filer.ownerAsked && atLimit(stand))
         return { ok: false, lines: refusalLines(stand) };

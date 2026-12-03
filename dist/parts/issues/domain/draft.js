@@ -1,9 +1,8 @@
 /**
  * What `agent-harness issues new` was asked to create (spec §3, `new`, steps 1 and 3): the kind, the title, the labels
  * by family, the parent, each section's text and who files it, as a draft the rules judge before anything is sent. Also
- * the flags the
- * command takes and its usage text, both made from the config so they name the real kinds, sections and labels. Pure:
- * the CLI parses the arguments with these flags and hands the result here.
+ * the flags the command takes and its usage text, both made from the config so they name the real kinds, sections and
+ * labels. Pure: the CLI parses the arguments with these flags and hands the result here.
  */
 import { renderBody } from "./body.js";
 import { family, labelName, WHO } from "./labels.js";

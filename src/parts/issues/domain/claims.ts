@@ -6,11 +6,10 @@
 import type { IssuesConfig } from "./config.ts";
 import type { Issue } from "./issue.ts";
 import { labelName, STATUS } from "./labels.ts";
+import { HOUR } from "./time.ts";
 
 /** What happened on an issue: each label added, and each comment, with when. */
 export type Activity = { labeled: Array<{ label: string; at: Date }>; comments: Array<{ body: string; at: Date }> };
-
-const HOUR = 60 * 60 * 1000;
 
 /** The claim's label: `status:in-progress`, say. */
 export const claimLabel = (config: IssuesConfig): string => labelName(config, STATUS, config.claim.value);
@@ -25,8 +24,8 @@ export function lastActivity(activity: Activity, config: IssuesConfig, marker: s
 
 /** The warning line for a claimed issue, or null when its claim is fresh. */
 export function staleLine(issue: Issue, last: Date | null, config: IssuesConfig, now: Date): string | null {
-  const hours = last ? Math.floor((now.getTime() - last.getTime()) / HOUR) : Infinity;
-  if (hours <= config.claim.staleHours) return null;
-  const since = last ? `for ${hours} hours` : "on record";
+  const quiet = last ? now.getTime() - last.getTime() : Infinity;
+  if (quiet <= config.claim.staleHours * HOUR) return null;
+  const since = last ? `for ${Math.floor(quiet / HOUR)} hours` : "on record";
   return `#${issue.number} ${issue.title}: claimed (\`${claimLabel(config)}\`) with no activity ${since}; likely abandoned`;
 }

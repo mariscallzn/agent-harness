@@ -4,7 +4,7 @@
  * known-debt file is reported, not failed; a listed finding that no longer occurs fails. `--record-debt` writes that
  * file from today's findings, only when it doesn't exist yet. The daily run also reports the changes the label sync
  * would make, likely abandoned claims and due dates. Fails when an issue breaks a rule outside the known debt. Closed
- * issues are never judged.
+ * issues are never judged. What it prints goes to CI's log, so any secret in it is blanked.
  */
 import { claimLabel, lastActivity, staleLine } from "../domain/claims.js";
 import { dueLines } from "../domain/due-dates.js";
@@ -12,6 +12,7 @@ import { debtKey, debtPath, debtText, parseDebt, staleDebt } from "../domain/kno
 import { describeAction, planLabels } from "../domain/label-plan.js";
 import { judgement, MARKER } from "../domain/live-note.js";
 import { issueFindings } from "../domain/rules.js";
+import { redacted } from "../domain/secrets.js";
 const indented = (head, lines) => lines.length ? [head, ...lines.map((l) => `  ${l}`)] : [];
 /** The daily run's report on the labels themselves: the changes `labels-sync` would make, if any. */
 function labelDrift(tracker, config) {
@@ -73,5 +74,5 @@ export function checkLive(tracker, files, clock, config, run) {
     }
     const broken = results.filter((r) => r.fails).length;
     lines.push(broken ? `${broken} issue${broken > 1 ? "s" : ""} with rule breaks` : "every rule holds");
-    return { ok: broken === 0 && paid.length === 0, lines };
+    return { ok: broken === 0 && paid.length === 0, lines: lines.map(redacted) };
 }

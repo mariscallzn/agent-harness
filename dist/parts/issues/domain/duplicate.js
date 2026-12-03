@@ -7,5 +7,5 @@ export const comparable = (title) => title
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-/** The open issue whose title matches, or null when none does. */
-export const duplicateOf = (title, open) => open.find((o) => comparable(o.title) === comparable(title)) ?? null;
+/** The open issue whose title matches, or null when none does; a title of no letters or digits matches none. */
+export const duplicateOf = (title, open) => comparable(title) ? (open.find((o) => comparable(o.title) === comparable(title)) ?? null) : null;

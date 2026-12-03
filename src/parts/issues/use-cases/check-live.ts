@@ -4,7 +4,7 @@
  * known-debt file is reported, not failed; a listed finding that no longer occurs fails. `--record-debt` writes that
  * file from today's findings, only when it doesn't exist yet. The daily run also reports the changes the label sync
  * would make, likely abandoned claims and due dates. Fails when an issue breaks a rule outside the known debt. Closed
- * issues are never judged.
+ * issues are never judged. What it prints goes to CI's log, so any secret in it is blanked.
  */
 import { claimLabel, lastActivity, staleLine } from "../domain/claims.ts";
 import type { IssuesConfig } from "../domain/config.ts";
@@ -15,6 +15,7 @@ import { describeAction, planLabels } from "../domain/label-plan.ts";
 import { judgement, MARKER } from "../domain/live-note.ts";
 import type { Report } from "../domain/report.ts";
 import { issueFindings } from "../domain/rules.ts";
+import { redacted } from "../domain/secrets.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { IssueTracker, TrackedIssue } from "../ports/issue-tracker.ts";
 import type { RepoFiles } from "../ports/repo-files.ts";
@@ -109,5 +110,5 @@ export function checkLive(
   }
   const broken = results.filter((r) => r.fails).length;
   lines.push(broken ? `${broken} issue${broken > 1 ? "s" : ""} with rule breaks` : "every rule holds");
-  return { ok: broken === 0 && paid.length === 0, lines };
+  return { ok: broken === 0 && paid.length === 0, lines: lines.map(redacted) };
 }
