@@ -1,0 +1,30 @@
+# This repo's CI: on every pull request and every push to main, the types, the formatting and the tests pass on
+# Node 24, and the committed dist/ is exactly what `npm run build` makes from src/ (decisions 0003 and 0005).
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run format:check
+      - run: npm test
+      - name: dist/ matches src/
+        run: |
+          npm run build
+          git add --intent-to-add dist
+          git diff --exit-code --stat -- dist || { echo "::error::dist/ differs from what npm run build makes; run it and commit dist/"; exit 1; }
