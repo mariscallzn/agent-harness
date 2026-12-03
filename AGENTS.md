@@ -36,7 +36,7 @@ The layers and what each may import are decision 0008; `tests/architecture.test.
 | `src/core/<layer>/` | Code two or more parts share, in the same layers as a part |
 | `src/parts/<part>/<layer>/` | One part (decision 0001), in four layers: `domain/`, `ports/`, `use-cases/`, `adapters/` |
 | `src/cli/` | The `agent-harness` command: the composition root (decisions 0004 and 0008) |
-| `tests/` | One test file per source file, at the same path under `tests/`; plus `tests/architecture.test.ts` |
+| `tests/` | One test file per source file, at the same path under `tests/`, except a file that only declares types (a port, or a domain file with no runtime code); plus `tests/architecture.test.ts` and its rules in `tests/architecture/` |
 | `dist/` | Compiled JavaScript, made by `npm run build`, never edited by hand (decision 0003) |
 | `.github/workflows/` | This repo's CI, and the reusable workflows projects call (decision 0004) |
 
@@ -44,18 +44,25 @@ Code moves to `src/core/` only when a second part needs it.
 
 ## Principles (owner, 2026-12-01)
 
-Purity over speed. Each principle will name the check that holds it once the checks exist.
+Purity over speed. Each principle names the check that holds it: a rule in `tests/architecture/`, which
+`tests/architecture.test.ts` runs inside `npm test`, or the PR review where no automatic check can.
 
-- **Single responsibility:** one file, one job; functions under 60 lines.
+- **Single responsibility:** one file, one job; functions of 60 lines at most. Checked by `function-length.ts`; one
+  job per file is held in review.
 - **Open/closed:** data drives code. A new kind of issue or label is a project's config entry; a new rule is added to
-  a list, not by editing what runs the list.
-- **Dependency rule (Clean Architecture):** dependencies point inward, layer by layer, as decision 0008 states;
-  `tests/architecture.test.ts` holds it.
-- **DRY:** every fact and rule has one home; pointers, not copies, in code and docs.
+  a list, not by editing what runs the list. No automatic check: held in review.
+- **Dependency rule (Clean Architecture):** dependencies point inward, layer by layer, as decision 0008 states.
+  Checked by `layers.ts`.
+- **DRY:** every fact and rule has one home; pointers, not copies, in code and docs. No automatic check: held in
+  review.
 - **KISS:** plain functions and composition, no classes (decision 0008), no `utils` or `helpers` files, no
-  abstraction before a second use.
-- **Consistency:** the same pattern everywhere. A new file follows the files of its kind.
-- **Nothing project-specific:** no project's names, labels or data outside test fixtures (decision 0002).
+  abstraction before a second use. Checked by `classes.ts` and `names.ts` (generic names); no early abstraction is
+  held in review.
+- **Consistency:** the same pattern everywhere. A new file follows the files of its kind. Checked by `names.ts`
+  (lower-case words joined by dashes) and `test-per-file.ts` (each source file's test at its mirror path); the rest
+  is held in review.
+- **Nothing project-specific:** no project's names, labels or data outside test fixtures (decision 0002). No
+  automatic check: held in review.
 
 ## How work flows
 
