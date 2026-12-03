@@ -71,12 +71,14 @@ Each rule has an id, used in findings and in the known-debt file: `labels`, `str
    parent kind has no parent. A missing parent is *missing*. [kept]
 6. **Title:** no title matches `titlePrefix`. [kept]
 7. **No secrets:** no title, body or comment the tool writes holds something shaped like a card number (13 to 19 digits
-   passing the Luhn check, spaces or dashes between them allowed), a private key block, or a token in a known format.
-   The patterns, in one list in the part's domain: `-----BEGIN … PRIVATE KEY-----`; GitHub `gh[pousr]_` followed by
+   passing the Luhn check, spaces or dashes between them allowed; a `YYYY-MM-DD` date is never part of one), a private
+   key block, or a token in a known format. The patterns, in one list in the part's domain: `-----BEGIN … PRIVATE
+   KEY-----` and `-----BEGIN PGP PRIVATE KEY BLOCK-----`; GitHub `gh[pousr]_` followed by
    36 or more letters or digits, and `github_pat_` followed by 22 or more; Slack `xox[abprs]-`; AWS `AKIA` followed by
    16 capitals or digits; Stripe `sk_live_`, `sk_test_`, `rk_live_`, `rk_test_`; OpenAI and Anthropic `sk-` followed
-   by 20 or more; a JSON web token (`eyJ`, then three dot-separated parts). An account number can't be told from other
-   numbers, so the rule in words (section 6) covers it. [new]
+   by 20 or more, at least one of them a digit; a JSON web token (`eyJ`, then three dot-separated parts). An account number can't be told from other
+   numbers, so the rule in words (section 6) covers it. The dates, the PGP block and the digit after `sk-` are the
+   owner's (owner, 2026-12-03). [new]
 
 **The body format** is the one GitHub's issue forms write: one `### <label>` section per box, in the kind's order, and
 `_No response_` for an empty box. Text before the first heading is ignored. The tool writes this format and reads it
@@ -100,7 +102,8 @@ Claude sessions can't reach GitHub's GraphQL API. [kept]
 3. **Marks the filer.** `--filed-by` is required and names who files it, as a value of the project's `who` family.
    The tool adds one last line to the body: `Filed by <who> with agent-harness, on its own.`, or with
    `--owner-asked`, `Filed by <who> with agent-harness, asked by the owner.` Without `--owner-asked`, the issue gets
-   the `triage` status in place of the one given. [new]
+   the `triage` status in place of any given, so `--status` may be left out: step 2 judges the draft with the triage
+   status already set (owner, 2026-12-03). [new]
 4. **Looks for a duplicate.** Titles are compared after lower-casing, replacing every character that isn't a letter or
    a digit with a space, and collapsing spaces. If an open issue's title then equals the new one, the tool comments on
    that issue with the new issue's body, prints its number and link, and creates nothing. [new]

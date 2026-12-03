@@ -109,5 +109,6 @@ for CI (spec §4). `new`, `check`, `forms` and `tree` hold their own limits, so 
 
 ## Upgrading
 
-Change the tag in `package.json` and in the workflow's `uses:` line. A tag never moves; a change that breaks a
-project's config or commands is a new major version.
+Change the tag in `package.json` and in the workflow's `uses:` line. A tag never moves. A change that breaks a
+project's config or commands is a new major version from `1.0.0` on, and may be a minor version before it (decisions
+0003 and 0009): read the release's notes before moving to a new `0.x`.
