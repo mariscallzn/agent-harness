@@ -52,8 +52,10 @@ export function functionLengths(text: string): Array<{ line: number; lines: numb
   const { lines, inTemplate } = codeLines(text);
   const starts = lines.flatMap((line, i) => (!inTemplate[i] && startsFunction(line) ? [i] : []));
   const spans = starts.map((i) => ({ first: firstLine(lines, i), last: lastLine(lines, inTemplate, i) }));
-  const unique = spans.filter((s, k) => spans.findIndex((t) => t.first === s.first) === k);
-  return unique.map((s) => ({ line: s.first + 1, lines: s.last - s.first + 1 }));
+  // A wrapped signature's own closing line (`): (x: T) => T {`) also looks like a start: keep each start's longest span.
+  const last = new Map<number, number>();
+  for (const s of spans) last.set(s.first, Math.max(last.get(s.first) ?? 0, s.last));
+  return [...last].map(([first, end]) => ({ line: first + 1, lines: end - first + 1 }));
 }
 
 export const functionLength: Rule = ({ src }) =>

@@ -148,7 +148,7 @@ test("a function under src/ runs 60 lines at most, however it's written", () => 
   ]);
 });
 
-test("no file under src/ declares a class; the word in a comment or a string doesn't count", () => {
+test("no file under src/ declares a class; the word in a comment, a string or a property doesn't count", () => {
   const D = "src/parts/issues/domain";
   const tree = planted([
     { path: `${D}/a.ts`, text: "export class Store {\n  read() {}\n}" },
@@ -157,6 +157,7 @@ test("no file under src/ declares a class; the word in a comment or a string doe
       path: `${D}/c.ts`,
       text: '// no class here\nexport const s = "a class { of its own }";\nexport const classy = 1;',
     },
+    { path: `${D}/d.ts`, text: "export const f = (a: A) => g(a.class, { deep: true }) ?? a.class ?? {};" },
   ]);
   assert.deepEqual(noClasses(tree), [
     `${D}/a.ts: declares a class; write plain functions and objects of functions instead (decision 0008)`,
@@ -171,12 +172,14 @@ test("a function's length holds for wrapped signatures, object methods and gette
     `export function generic<\n  T,\n>(a: T): T {\n${body(60)}\n}`,
     `export const tracker = {\n  async create(\n    a: string,\n  ): Promise<void> {\n${body(60, "    ")}\n  },\n  get value() {\n${body(3, "    ")}\n  },\n};`,
     `export const HANDLERS: Record<string, (a: string) => string> = {\n${body(65)}\n};`,
+    `export function curried(\n  alpha: string,\n): (x: string) => string {\n${body(60)}\n}`,
     `export const chained = first(() => {\n${body(10)}\n}).then((x) => {\n${body(10)}\n});`,
   ].join("\n\n");
   assert.deepEqual(
     functionLengths(text).map((f) => f.lines),
-    // destructured, generic, the wrapped method, the getter, then each chained function on its own: no type, no object
-    [65, 64, 64, 5, 12, 12],
+    // Destructured, generic, the wrapped method, the getter, the curried one, then each chained function on its own;
+    // neither the object of methods nor the typed table is a function.
+    [65, 64, 64, 5, 64, 12, 12],
   );
 });
 
