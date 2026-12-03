@@ -1,0 +1,25 @@
+# This repo's live issue check (decision 0006; spec §5): it calls its own reusable workflow by path and runs the
+# harness from src/. An issue event judges that issue; the daily run judges every open issue and reports label drift.
+# GitHub runs issue and scheduled workflows only from the default branch.
+name: issues
+
+on:
+  issues:
+    types: [opened, edited, reopened, labeled, unlabeled]
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issues-${{ github.event.issue.number || 'daily' }}
+
+jobs:
+  check:
+    uses: ./.github/workflows/issues-live.yml
+    with:
+      issue: ${{ github.event.issue.number || 0 }}
+      command: node src/cli/main.ts
