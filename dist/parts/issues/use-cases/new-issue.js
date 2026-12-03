@@ -43,10 +43,11 @@ export function newIssue(draft, config, tracker, clock) {
     // The parent's kind is known only once it is looked up; until then it is taken to be the one it must be.
     const top = labelName(config, config.kindFamily.name, config.parentKind);
     const assumed = draft.parent === null ? null : { number: draft.parent, labels: [top] };
-    const before = issueFindings({ ...draft.issue, parent: assumed }, config);
+    // Filed on its own, the issue is judged with the triage status it will get, so `--status` may be left out.
+    const issue = marked(draft.issue, draft.filer, config);
+    const before = issueFindings({ ...issue, parent: assumed }, config);
     if (before.length)
         return refused(before);
-    const issue = marked(draft.issue, draft.filer, config);
     const same = duplicateOf(issue.title, tracker.openTitles());
     const now = clock.now();
     const stand = standing(draft.filer.who, tracker.createdSince(windowStart(config, now)), config, now);

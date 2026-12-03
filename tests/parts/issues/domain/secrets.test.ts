@@ -12,6 +12,7 @@ test("each shape in the list is found, and named", () => {
   const found = (text: string): string[] => secretsIn(`see ${text} here`);
   assert.deepEqual(found(join("-----BEGIN RSA ", "PRIVATE KEY-----")), ["a private key"]);
   assert.deepEqual(found(join("-----BEGIN ", "PRIVATE KEY-----")), ["a private key"]);
+  assert.deepEqual(found(join("-----BEGIN PGP ", "PRIVATE KEY BLOCK-----")), ["a private key"]);
   assert.deepEqual(found(join("ghp", "_", "A1".repeat(18))), ["a GitHub token"]);
   assert.deepEqual(found(join("gho", "_", "b".repeat(40))), ["a GitHub token"]);
   assert.deepEqual(found(join("github_pat", "_", "11AB_".repeat(5))), ["a GitHub token"]);
@@ -19,6 +20,7 @@ test("each shape in the list is found, and named", () => {
   assert.deepEqual(found(join("AKIA", "IOSFODNN7EXAMPLE")), ["an AWS access key"]);
   assert.deepEqual(found(join("rk", "_test_", "abc")), ["a Stripe key"]);
   assert.deepEqual(found(join("sk", "-ant-", "api03", "x".repeat(20))), ["an OpenAI or Anthropic key"]);
+  assert.deepEqual(found(join("sk", "-proj-", "abcdefghij", "1234567890")), ["an OpenAI or Anthropic key"]);
   assert.deepEqual(found(join("eyJ", "hbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxIn0", ".", "sig_nature")), [
     "a JSON web token",
   ]);
@@ -51,6 +53,13 @@ test("redacted blanks every secret and keeps the rest of the text", () => {
   const token = join("ghp", "_", "e".repeat(36));
   assert.equal(redacted(`use ${token} and 4111 1111 1111 1111 12/27.`), "use [secret] and [secret] 12/27.");
   assert.equal(redacted("nothing here 2026-12-03"), "nothing here 2026-12-03");
+});
+
+test("dates are never part of a card number, and sk- with no digit after it is a word, not a key", () => {
+  assert.deepEqual(secretsIn("between 2026-12-01 2026-12-03"), []);
+  assert.deepEqual(secretsIn("due 2026-12-01, 2026-12-15 and 2027-01-31 2027-02-28"), []);
+  assert.deepEqual(secretsIn("use sk-learn-preprocessing-pipelines-now"), []);
+  assert.deepEqual(secretsIn("1234 2026-12-03 5678 9012 3456"), [], "a date splits the run rather than joining it");
 });
 
 test("text that names a format, short tokens and ordinary words hold no secret", () => {

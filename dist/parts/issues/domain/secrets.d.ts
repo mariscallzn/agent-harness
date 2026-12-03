@@ -1,6 +1,7 @@
 /**
  * The shapes a secret takes, in one list (spec §2, rule 7): a private key block, tokens in known formats, and a card
- * number, 13 to 19 digits with spaces or dashes allowed between them that pass the Luhn check. A token's prefix counts
+ * number, 13 to 19 digits with spaces or dashes allowed between them that pass the Luhn check, a `YYYY-MM-DD` date
+ * never being part of one. A token's prefix counts
  * only when a letter or digit follows it, so text that names the format isn't a secret, and it may follow anything but
  * a letter or digit (`MY_KEY_AKIA…` counts). An account number can't be told from other numbers, so the house preset's
  * rule in words covers it. Also the text with every secret blanked, for what the tool writes. Pure.

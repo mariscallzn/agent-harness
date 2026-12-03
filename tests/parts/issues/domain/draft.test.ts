@@ -65,5 +65,8 @@ test("the usage text is made from the config: the real kinds, their sections and
   assert.match(text, /\n {2}area: recipes, search\n/);
   assert.match(text, /Every kind but umbrella needs --parent/);
   assert.match(text, /\n {2}--filed-by <who> \[--owner-asked\] \[--dry-run\]\n/);
-  assert.match(text, /gets the\nneeds-refinement status and counts against the limit of 3 in 12 hours\./);
+  assert.match(
+    text,
+    /gets the\nneeds-refinement status, so --status may be left out, and counts against the limit of 3 in\n12 hours\./,
+  );
 });

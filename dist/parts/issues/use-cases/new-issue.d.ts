@@ -1,7 +1,7 @@
 /**
- * `agent-harness issues new <kind>` (spec §3, `new`): the only way agents create issues. Judges the draft by every
- * rule before anything is sent, then marks its filer (an issue filed on its own gets the triage status), looks for an
- * open issue with the same title and counts the filer's issues against the limit. A dry run prints all of it and stops,
+ * `agent-harness issues new <kind>` (spec §3, `new`): the only way agents create issues. Marks its filer (an issue
+ * filed on its own gets the triage status, so `--status` may be left out) and judges it by every rule before anything
+ * is sent, then looks for an open issue with the same title and counts the filer's issues against the limit. A dry run prints all of it and stops,
  * having only read. A duplicate gets the new issue's body as a comment instead; over the limit, an issue filed on its
  * own is refused. Otherwise looks up the parent, judges again with its real kind, creates the issue with its labels
  * and parent in one call, and reads it back, failing if GitHub dropped a label or the parent.

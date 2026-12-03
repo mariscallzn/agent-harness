@@ -130,6 +130,17 @@ test("filed on its own, the issue gets the filer's line last and the triage stat
   assert.equal(made.body, `${TASK_BODY}\nFiled by claude with agent-harness, on its own.\n`);
 });
 
+test("filed on its own, --status may be left out: the draft is judged with the triage status", () => {
+  const { tracker, issues } = setup();
+  const statusless = TASK.filter((l) => !l.startsWith("status:"));
+  const r = newIssue(draft({ filer: own, issue: { ...draft().issue, labels: statusless } }), ISSUES, tracker, clock);
+  assert.equal(r.ok, true, r.lines.join("\n"));
+  assert.ok(issues.at(-1)!.labels.includes("status:needs-refinement"));
+  const asked = newIssue(draft({ issue: { ...draft().issue, labels: statusless } }), ISSUES, tracker, clock);
+  assert.equal(asked.ok, false, "asked by the owner, the status is still the filer's to give");
+  assert.match(asked.lines[0]!, /^the new issue has no status label/);
+});
+
 test("asked by the owner, the issue keeps the status given and says so in its last line", () => {
   const { tracker, issues } = setup();
   newIssue(draft(), ISSUES, tracker, clock);

@@ -1,7 +1,7 @@
 /**
- * `agent-harness issues new <kind>` (spec §3, `new`): the only way agents create issues. Judges the draft by every
- * rule before anything is sent, then marks its filer (an issue filed on its own gets the triage status), looks for an
- * open issue with the same title and counts the filer's issues against the limit. A dry run prints all of it and stops,
+ * `agent-harness issues new <kind>` (spec §3, `new`): the only way agents create issues. Marks its filer (an issue
+ * filed on its own gets the triage status, so `--status` may be left out) and judges it by every rule before anything
+ * is sent, then looks for an open issue with the same title and counts the filer's issues against the limit. A dry run prints all of it and stops,
  * having only read. A duplicate gets the new issue's body as a comment instead; over the limit, an issue filed on its
  * own is refused. Otherwise looks up the parent, judges again with its real kind, creates the issue with its labels
  * and parent in one call, and reads it back, failing if GitHub dropped a label or the parent.
@@ -60,9 +60,10 @@ export function newIssue(draft: Draft, config: IssuesConfig, tracker: IssueTrack
   // The parent's kind is known only once it is looked up; until then it is taken to be the one it must be.
   const top = labelName(config, config.kindFamily.name, config.parentKind);
   const assumed = draft.parent === null ? null : { number: draft.parent, labels: [top] };
-  const before = issueFindings({ ...draft.issue, parent: assumed }, config);
-  if (before.length) return refused(before);
+  // Filed on its own, the issue is judged with the triage status it will get, so `--status` may be left out.
   const issue = marked(draft.issue, draft.filer, config);
+  const before = issueFindings({ ...issue, parent: assumed }, config);
+  if (before.length) return refused(before);
   const same = duplicateOf(issue.title, tracker.openTitles());
   const now = clock.now();
   const stand = standing(draft.filer.who, tracker.createdSince(windowStart(config, now)), config, now);
