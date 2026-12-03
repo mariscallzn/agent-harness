@@ -9,5 +9,9 @@ export type Issue = {
         labels: string[];
     } | null;
 };
+/** An issue as filed on the tracker: with when it was created. */
+export type Filed = Issue & {
+    created: Date;
+};
 /** How a finding names the issue: `#7`, or `the new issue` for a draft. */
 export declare const named: (issue: Issue) => string;

@@ -1,10 +1,11 @@
-/**
- * `agent-harness issues check --live` (spec §3, `check --live`), in CI: judges the open issues on GitHub, or one on
- * an issue event, and keeps one comment current on each that breaks a rule. The daily run also reports the changes the
- * label sync would make. Fails when an issue breaks a rule. Closed issues are never judged.
- */
 import type { IssuesConfig } from "../domain/config.ts";
 import type { Report } from "../domain/report.ts";
+import type { Clock } from "../ports/clock.ts";
 import type { IssueTracker } from "../ports/issue-tracker.ts";
-/** Judges every open issue, or only issue `only` on an issue event. */
-export declare function checkLive(tracker: IssueTracker, config: IssuesConfig, only: number | null): Report;
+import type { RepoFiles } from "../ports/repo-files.ts";
+/** Which issues a run judges (`only`: one, on an issue event; null: every open issue), and if it records the debt. */
+export type LiveRun = {
+    only: number | null;
+    recordDebt: boolean;
+};
+export declare function checkLive(tracker: IssueTracker, files: RepoFiles, clock: Clock, config: IssuesConfig, run: LiveRun): Report;

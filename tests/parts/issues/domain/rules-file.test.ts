@@ -17,3 +17,7 @@ test("a check fails when a quoted sentence is no longer in that file, or the fil
     "rulesFile: `docs/issue-rules.md` is missing; write it, or name the file that states the rules",
   ]);
 });
+
+test("a rules file that is a link isn't read: the harness's own tests hold its sentences", () => {
+  assert.deepEqual(sentenceProblems({ ...ISSUES, rulesFile: "https://example.test/rules" }, null), []);
+});

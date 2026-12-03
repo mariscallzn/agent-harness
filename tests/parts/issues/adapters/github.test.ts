@@ -11,7 +11,16 @@ import { MARKER } from "../../../../src/parts/issues/domain/live-note.ts";
 
 const API = "https://api.github.com/repos/o/r";
 const at = (n: number): string => `${API}/issues/${n}`;
-type Data = { number: number; labels: string[]; parent?: number; comments?: Array<{ url: string; body: string }> };
+type Comment = { url: string; body: string; created_at?: string };
+type Event = { event: string; created_at: string; label?: { name: string } };
+type Data = {
+  number: number;
+  labels: string[];
+  parent?: number;
+  created?: string;
+  comments?: Comment[];
+  events?: Event[];
+};
 
 /** An issue as the REST API gives it. */
 const rest = (d: Data) => ({
@@ -23,6 +32,7 @@ const rest = (d: Data) => ({
   html_url: `https://github.com/o/r/issues/${d.number}`,
   labels: d.labels.map((name) => ({ name })),
   comments: d.comments?.length ?? 0,
+  created_at: d.created ?? "2026-12-01T09:00:00Z",
   parent_issue_url: d.parent ? at(d.parent) : null,
 });
 
@@ -35,6 +45,8 @@ function fake(open: Data[], closed: Data[] = []) {
       const sent = JSON.parse(input!) as { labels: string[]; parent_issue_id?: number };
       return rest({ number: 42, labels: sent.labels, parent: sent.parent_issue_id && sent.parent_issue_id - 100 });
     }
+    if (method === "POST" && path.endsWith("/comments"))
+      return { ...JSON.parse(input!), html_url: "https://github.com/o/r/issues/2#issuecomment-7" };
     if (method !== "GET") return input ? JSON.parse(input) : "";
     if (path.includes("/issues?"))
       return pages([
@@ -45,6 +57,8 @@ function fake(open: Data[], closed: Data[] = []) {
     if (path.includes("/labels?")) return pages([{ name: "bug", color: "d73a4a", description: null, id: 1 }]);
     const comments = /issues\/(\d+)\/comments\?/.exec(path);
     if (comments) return pages(open.find((d) => d.number === Number(comments[1]))!.comments!);
+    const events = /issues\/(\d+)\/events\?/.exec(path);
+    if (events) return pages(open.find((d) => d.number === Number(events[1]))!.events!);
     const one = [...open, ...closed].find((d) => path.endsWith(`/issues/${d.number}`));
     if (!one) throw new Error(`gh api ${path} failed: Not Found (HTTP 404)`);
     return rest(one);
@@ -110,7 +124,7 @@ test("an issue is created with its labels and its parent in one call", () => {
 
 test("the live check's comment is added, or its own comment edited", () => {
   const { tracker, calls } = fake([]);
-  const issue = { number: 2, title: "", body: "", labels: [], parent: null };
+  const issue = { number: 2, title: "", body: "", labels: [], parent: null, created: new Date(0) };
   tracker.writeNote({ ...issue, note: null }, "new");
   tracker.writeNote({ ...issue, note: { id: `${API}/issues/comments/9`, body: "old" } }, "now");
   assert.deepEqual(calls, ['POST /issues/2/comments {"body":"new"}', 'PATCH /issues/comments/9 {"body":"now"}']);
@@ -127,4 +141,55 @@ test("labels are read as name, color and description, and changed through REST",
     'PATCH /labels/who%3A%20owner {"color":"1d76db","description":"Owner"}',
     "DELETE /labels/bug",
   ]);
+});
+
+test("open issues carry when they were created; open titles leave pull requests out", () => {
+  const { tracker } = fake([
+    { number: 1, labels: [], created: "2026-12-02T10:00:00Z" },
+    { number: 2, labels: [] },
+  ]);
+  assert.deepEqual(
+    tracker.openIssues(MARKER).map((i) => i.created.toISOString()),
+    ["2026-12-02T10:00:00.000Z", "2026-12-01T09:00:00.000Z"],
+  );
+  assert.deepEqual(tracker.openTitles(), [
+    { number: 1, title: "Issue 1", url: "https://github.com/o/r/issues/1" },
+    { number: 2, title: "Issue 2", url: "https://github.com/o/r/issues/2" },
+  ]);
+});
+
+test("issues created since a time are read from every state, updated-since narrowed to created-since", () => {
+  const { tracker, calls } = fake([
+    { number: 1, labels: [], created: "2026-12-02T10:00:00Z" },
+    { number: 3, labels: [], created: "2026-11-30T10:00:00Z" },
+  ]);
+  const since = new Date("2026-12-01T00:00:00Z");
+  assert.deepEqual(tracker.createdSince(since), [
+    { number: 1, created: new Date("2026-12-02T10:00:00Z"), body: "body 1" },
+  ]);
+  assert.deepEqual(calls, ["GET /issues?state=all&since=2026-12-01T00:00:00.000Z&per_page=100"]);
+});
+
+test("an issue's activity is its labeled events and its comments, each with when", () => {
+  const { tracker } = fake([
+    {
+      number: 2,
+      labels: [],
+      events: [
+        { event: "labeled", created_at: "2026-12-01T10:00:00Z", label: { name: "status:in-progress" } },
+        { event: "assigned", created_at: "2026-12-01T11:00:00Z" },
+      ],
+      comments: [{ url: "c", body: "taking it", created_at: "2026-12-02T08:00:00Z" }],
+    },
+  ]);
+  assert.deepEqual(tracker.activity(2), {
+    labeled: [{ label: "status:in-progress", at: new Date("2026-12-01T10:00:00Z") }],
+    comments: [{ body: "taking it", at: new Date("2026-12-02T08:00:00Z") }],
+  });
+});
+
+test("a comment is added through REST and its link returned", () => {
+  const { tracker, calls } = fake([]);
+  assert.equal(tracker.comment(2, "same"), "https://github.com/o/r/issues/2#issuecomment-7");
+  assert.deepEqual(calls, ['POST /issues/2/comments {"body":"same"}']);
 });

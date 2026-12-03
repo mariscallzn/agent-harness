@@ -1,12 +1,16 @@
 /**
  * An issue tracker over data, for the use cases' tests: it answers from the issues and labels it holds, keeps what is
- * written to it, and records every write as a line.
+ * written to it, and records every write as a line. An issue's creation time defaults to `CREATED`.
  */
+import type { Activity } from "../../src/parts/issues/domain/claims.ts";
 import type { Issue } from "../../src/parts/issues/domain/issue.ts";
 import type { Label } from "../../src/parts/issues/domain/label-plan.ts";
 import type { IssueTracker, Stored, TrackedIssue } from "../../src/parts/issues/ports/issue-tracker.ts";
 
-export type FakeIssue = TrackedIssue & { open?: boolean };
+export type FakeIssue = Omit<TrackedIssue, "created"> & { created?: Date; open?: boolean; activity?: Activity };
+
+export const CREATED = new Date("2026-12-01T09:00:00Z");
+const tracked = (i: FakeIssue): TrackedIssue => ({ ...i, created: i.created ?? CREATED });
 
 /** `drop`: labels GitHub silently drops on creation, `"parent"` to drop the parent. */
 export function fakeTracker(issues: FakeIssue[], labels: Label[], drop: string[] = []) {
@@ -24,7 +28,15 @@ export function fakeTracker(issues: FakeIssue[], labels: Label[], drop: string[]
     return found;
   };
   const tracker: IssueTracker = {
-    openIssues: () => issues.filter((i) => i.open !== false),
+    openIssues: () => issues.filter((i) => i.open !== false).map(tracked),
+    openTitles: () =>
+      issues.filter((i) => i.open !== false).map((i) => ({ number: i.number, title: i.title, url: stored(i).url })),
+    createdSince: (since) =>
+      issues
+        .map(tracked)
+        .filter((i) => i.created >= since)
+        .map((i) => ({ number: i.number, created: i.created, body: i.body })),
+    activity: (n) => find(n).activity ?? { labeled: [], comments: [] },
     issue: (n) => stored(find(n)),
     labels: () => labels,
     create: (draft, parentId) => {
@@ -39,6 +51,10 @@ export function fakeTracker(issues: FakeIssue[], labels: Label[], drop: string[]
       };
       issues.push(made);
       return stored(made);
+    },
+    comment: (n, body) => {
+      writes.push(`comment on #${n}: ${body.trimEnd().split("\n").at(-1)}`);
+      return `https://example.test/issues/${n}#comment`;
     },
     writeNote: (issue, body) => {
       writes.push(`${issue.note ? "edit" : "add"} note on #${issue.number}`);

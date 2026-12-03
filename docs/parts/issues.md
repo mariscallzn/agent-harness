@@ -27,12 +27,14 @@ any extra kind. The section holds:
 | `parentKind` | The kind that groups the others (e.g. `umbrella`) | [kept] |
 | `protectedLabels` | Labels outside the families that issues may carry and the label sync never changes or deletes (e.g. labels set by automation). A name may end in `*` to cover every label starting with what comes before it | [new] |
 | `titlePrefix` | A pattern a title must not match (e.g. `Bug: x`, `[task] x`, `feat: x`) | [kept] |
-| `rulesFile` and `sentences` | The project's own document that states its issue rules in words, and the sentence of it each finding quotes. A check fails when a quoted sentence is no longer in that file. A project on the house preset gives neither: the preset's rules are section 6 of this file | [kept] |
+| `rulesFile` and `sentences` | The project's own document that states its issue rules in words, and the sentence of it each finding quotes: one each for `labels`, `sections`, `sectionFormat`, `parent`, `title`, `secrets` and `forms`. A check fails when a quoted sentence is no longer in that file. A project on the house preset gives neither: the preset's rules are section 6 of this file, and its `rulesFile` is a link to that section, whose sentences the harness's own tests hold, so the offline check leaves a link alone (owner, 2026-12-03) | [kept; `sectionFormat`, `secrets` and the link new] |
 | `forms` | The folder of generated issue forms and the comment that opens each | [kept] |
-| `claim` | The status value that marks an issue as taken (e.g. `in-progress`), and after how many hours without activity a claim counts as stale | [new] |
+| `claim` | The status value that marks an issue as taken, and after how many hours without activity a claim counts as stale: `{ value, staleHours }`, e.g. `{ value: "in-progress", staleHours: 24 }` | [new] |
 | `triage` | The status value an agent's own issue gets (e.g. `needs-refinement`) | [new] |
-| `limits` | How many issues one filer may create on its own in a window of hours (e.g. 10 in 12) | [new] |
+| `limits` | How many issues one filer may create on its own in a window of hours: `{ issues, hours }`, e.g. `{ issues: 10, hours: 12 }` | [new] |
 | `knownDebt` | The path of the project's known-debt file (section 3, `check --live`). Default `.github/issues-known-debt.json` | [new] |
+
+`claim`, `triage` and `limits` are required (owner, 2026-12-03).
 
 **Sections.** Each section of a kind has an id, a label (its `### <label>` heading), a one-line description, whether
 it's required, and optionally:
@@ -46,7 +48,8 @@ it's required, and optionally:
 
 **The config is checked** before any command runs: unique ids, a parent kind that exists, label names and colors
 GitHub accepts, descriptions of 100 characters or fewer, every kind requiring at least one section, patterns that
-compile, and the `claim` and `triage` values present in the status family. A problem names the field and how to fix
+compile, a `status` family holding the `claim` and `triage` values, and a `who` family, whose values `--filed-by`
+names (owner, 2026-12-03). A problem names the field and how to fix
 it. [kept, extended for the new fields]
 
 ## 2. The rules every issue keeps
@@ -68,12 +71,14 @@ Each rule has an id, used in findings and in the known-debt file: `labels`, `str
    parent kind has no parent. A missing parent is *missing*. [kept]
 6. **Title:** no title matches `titlePrefix`. [kept]
 7. **No secrets:** no title, body or comment the tool writes holds something shaped like a card number (13 to 19 digits
-   passing the Luhn check, spaces or dashes between them allowed), a private key block, or a token in a known format.
-   The patterns, in one list in the part's domain: `-----BEGIN … PRIVATE KEY-----`; GitHub `gh[pousr]_` followed by
+   passing the Luhn check, spaces or dashes between them allowed; a `YYYY-MM-DD` date is never part of one), a private
+   key block, or a token in a known format. The patterns, in one list in the part's domain: `-----BEGIN … PRIVATE
+   KEY-----` and `-----BEGIN PGP PRIVATE KEY BLOCK-----`; GitHub `gh[pousr]_` followed by
    36 or more letters or digits, and `github_pat_` followed by 22 or more; Slack `xox[abprs]-`; AWS `AKIA` followed by
    16 capitals or digits; Stripe `sk_live_`, `sk_test_`, `rk_live_`, `rk_test_`; OpenAI and Anthropic `sk-` followed
-   by 20 or more; a JSON web token (`eyJ`, then three dot-separated parts). An account number can't be told from other
-   numbers, so the rule in words (section 6) covers it. [new]
+   by 20 or more, at least one of them a digit; a JSON web token (`eyJ`, then three dot-separated parts). An account number can't be told from other
+   numbers, so the rule in words (section 6) covers it. The dates, the PGP block and the digit after `sk-` are the
+   owner's (owner, 2026-12-03). [new]
 
 **The body format** is the one GitHub's issue forms write: one `### <label>` section per box, in the kind's order, and
 `_No response_` for an empty box. Text before the first heading is ignored. The tool writes this format and reads it
@@ -97,7 +102,8 @@ Claude sessions can't reach GitHub's GraphQL API. [kept]
 3. **Marks the filer.** `--filed-by` is required and names who files it, as a value of the project's `who` family.
    The tool adds one last line to the body: `Filed by <who> with agent-harness, on its own.`, or with
    `--owner-asked`, `Filed by <who> with agent-harness, asked by the owner.` Without `--owner-asked`, the issue gets
-   the `triage` status in place of the one given. [new]
+   the `triage` status in place of any given, so `--status` may be left out: step 2 judges the draft with the triage
+   status already set (owner, 2026-12-03). [new]
 4. **Looks for a duplicate.** Titles are compared after lower-casing, replacing every character that isn't a letter or
    a digit with a space, and collapsing spaces. If an open issue's title then equals the new one, the tool comments on
    that issue with the new issue's body, prints its number and link, and creates nothing. [new]
@@ -192,18 +198,21 @@ preset sets every other field of section 1, its rules file being this section, q
   issue must make sense to someone with no access to any chat.
 - Code issues state a user story and acceptance criteria in EARS; every other issue has a definition of done.
 - No issue holds a card number, an account number or a key.
+- The issue forms are generated by agent-harness; no one edits one by hand.
 
 **Label style:** family and value joined by `": "`: `type: bug`, `status: ready`.
 
 **Families:**
 
-| Family | Per issue | Color | Values |
-| --- | --- | --- | --- |
-| `type` | one | `5319e7` | the kinds below |
-| `priority` | one | `d93f0b` | `P0` now: broken or blocking · `P1` next · `P2` soon · `P3` someday |
-| `status` | one | `fbca04` | `needs-refinement` waits for the owner's answers · `ready` can start · `in-progress` claimed · `blocked` waits on another issue or something outside |
-| `who` | one | `1d76db` | `owner` · `claude` (a Claude Code session) · `agy` (Antigravity: research only, never code) · `phone-agent` (with the owner's approval) |
-| `area` | one or more | `0e8a16` | the project's own |
+| Family | Description | Per issue | Color | Values |
+| --- | --- | --- | --- | --- |
+| `type` | What sort of issue it is | one | `5319e7` | the kinds below |
+| `priority` | How soon it should be done | one | `d93f0b` | `P0` now: broken or blocking · `P1` next · `P2` soon · `P3` someday |
+| `status` | Where the work stands | one | `fbca04` | `needs-refinement` waits for the owner's answers · `ready` can start · `in-progress` claimed · `blocked` waits on another issue or something outside |
+| `who` | Who works on it | one | `1d76db` | `owner` (the owner) · `claude` (a Claude Code session) · `agy` (Antigravity: research only, never code) · `phone-agent` (with the owner's approval) |
+| `area` | Which part of the project it touches | one or more | `0e8a16` | the project's own |
+
+The descriptions, and the kinds' form names below, are the owner's (owner, 2026-12-03).
 
 **Label descriptions:** each label's description is its value's text above, or for a `type` label its kind's "What it
 is" below; each is under 100 characters. A project gives each of its areas its own description.
@@ -213,15 +222,15 @@ is" below; each is under 100 characters. A project gives each of its areas its o
 
 **Kinds and their sections** (* required). The parent kind is `umbrella`.
 
-| Kind | What it is | Sections |
-| --- | --- | --- |
-| `umbrella` | Groups the issues of one outcome | Goal\*, Definition of done\*, Context\* |
-| `feature` | A new capability | User story\*, Acceptance criteria\*, Context\*, Notes |
-| `bug` | Something that worked, or should, and doesn't | User story\*, What happens\*, Steps to reproduce\*, Acceptance criteria\*, Context\*, Where to look |
-| `tech-debt` | Works, but breaks a rule or carries risk; no change users see | User story\*, Acceptance criteria\*, Context\*, Where to look |
-| `chore` | Upkeep, tooling or housekeeping | What\*, Definition of done\*, Context\* |
-| `decision` | A call that is the owner's | Question\*, Options\*, Recommendation, Decision, Definition of done\* |
-| `spike` | A question to answer from research before deciding or building | Question\*, Where the findings go\*, Definition of done\*, Context\* |
+| Kind | Form name | What it is | Sections |
+| --- | --- | --- | --- |
+| `umbrella` | Umbrella | Groups the issues of one outcome | Goal\*, Definition of done\*, Context\* |
+| `feature` | Feature | A new capability | User story\*, Acceptance criteria\*, Context\*, Notes |
+| `bug` | Bug | Something that worked, or should, and doesn't | User story\*, What happens\*, Steps to reproduce\*, Acceptance criteria\*, Context\*, Where to look |
+| `tech-debt` | Tech debt | Works, but breaks a rule or carries risk; no change users see | User story\*, Acceptance criteria\*, Context\*, Where to look |
+| `chore` | Chore | Upkeep, tooling or housekeeping | What\*, Definition of done\*, Context\* |
+| `decision` | Decision | A call that is the owner's | Question\*, Options\*, Recommendation, Decision, Definition of done\* |
+| `spike` | Spike | A question to answer from research before deciding or building | Question\*, Where the findings go\*, Definition of done\*, Context\* |
 
 **Each section's id and description**, the description being the form's help text. The id is the label in lower
 case with dashes.

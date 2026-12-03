@@ -40,9 +40,10 @@ function noteOf(gh, issue, marker) {
     const found = comments.find((c) => c.body.startsWith(marker));
     return found ? { id: found.url, body: found.body } : null;
 }
+/** Every open issue, oldest first, pull requests left out. */
+const openRest = (gh) => list(gh, `${REPO}/issues?state=open&sort=created&direction=asc&per_page=100`).filter((i) => !i.pull_request);
 function openIssues(gh, marker) {
-    const query = "issues?state=open&sort=created&direction=asc&per_page=100";
-    const open = list(gh, `${REPO}/${query}`).filter((i) => !i.pull_request);
+    const open = openRest(gh);
     const known = new Map(open.map((i) => [i.url, i]));
     const parentOf = (url) => {
         if (!url)
@@ -57,12 +58,33 @@ function openIssues(gh, marker) {
         body: i.body ?? "",
         labels: names(i),
         parent: parentOf(i.parent_issue_url),
+        created: new Date(i.created_at),
         note: noteOf(gh, i, marker),
     }));
+}
+/** `since` keeps the issues updated since then, which every issue created since then is; the rest are dropped. */
+function createdSince(gh, since) {
+    const query = `issues?state=all&since=${since.toISOString()}&per_page=100`;
+    return list(gh, `${REPO}/${query}`)
+        .filter((i) => !i.pull_request && new Date(i.created_at) >= since)
+        .map((i) => ({ number: i.number, created: new Date(i.created_at), body: i.body ?? "" }));
+}
+function activity(gh, number) {
+    const events = list(gh, `${REPO}/issues/${number}/events?per_page=100`);
+    const comments = list(gh, `${REPO}/issues/${number}/comments?per_page=100`);
+    return {
+        labeled: events
+            .filter((e) => e.event === "labeled" && e.label)
+            .map((e) => ({ label: e.label.name, at: new Date(e.created_at) })),
+        comments: comments.map((c) => ({ body: c.body, at: new Date(c.created_at) })),
+    };
 }
 const labelPath = (name) => `${REPO}/labels/${encodeURIComponent(name)}`;
 export const githubTracker = (gh) => ({
     openIssues: (marker) => openIssues(gh, marker),
+    openTitles: () => openRest(gh).map((i) => ({ number: i.number, title: i.title, url: i.html_url })),
+    createdSince: (since) => createdSince(gh, since),
+    activity: (number) => activity(gh, number),
     issue: (number) => stored(read(gh, `${REPO}/issues/${number}`)),
     labels: () => list(gh, `${REPO}/labels?per_page=100`).map((l) => ({
         name: l.name,
@@ -70,6 +92,7 @@ export const githubTracker = (gh) => ({
         description: l.description ?? "",
     })),
     create: (issue, parentId) => stored(send(gh, "POST", `${REPO}/issues`, { ...issue, ...(parentId ? { parent_issue_id: parentId } : {}) })),
+    comment: (number, body) => send(gh, "POST", `${REPO}/issues/${number}/comments`, { body }).html_url,
     writeNote: (issue, body) => {
         if (issue.note)
             send(gh, "PATCH", issue.note.id, { body });

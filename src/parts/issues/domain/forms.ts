@@ -18,7 +18,7 @@ function form(kind: IssueKind, config: IssuesConfig): unknown {
   return {
     name: kind.name,
     description: kind.about,
-    labels: [labelName(config.kindFamily.name, kind.id)],
+    labels: [labelName(config, config.kindFamily.name, kind.id)],
     body: kind.sections.map((s) => ({
       type: "textarea",
       id: s.id,

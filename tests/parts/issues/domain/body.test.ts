@@ -31,3 +31,9 @@ test("a section is filled unless it is empty or only its prefilled start", () =>
   assert.equal(filled("", done), false);
   assert.equal(filled(undefined, done), false);
 });
+
+test("a filer line at the end of the body is not part of its last section", () => {
+  const body = `${renderBody(task.sections, { what: "x" })}\nFiled by claude with agent-harness, on its own.\n`;
+  assert.equal(parseBody(body).get("Context"), "");
+  assert.equal(parseBody(body.replace("on its own", "on its way")).get("Context")?.endsWith("on its way."), true);
+});

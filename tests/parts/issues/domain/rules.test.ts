@@ -38,6 +38,7 @@ test("every finding says what's wrong, quotes the project's rule sentence, and s
   assert.deepEqual(f, {
     why: '#7\'s title "Bug: it broke" starts with a prefix',
     source: 'docs/issue-rules.md: "No title prefixes"',
+    rule: "title",
     fix: "drop the prefix; the kind is a label",
     missing: false,
   });
@@ -77,4 +78,67 @@ test("rule 6, title: no title matches titlePrefix", () => {
   for (const t of ["Bug: it broke", "[task] add it", "feat(search): add it"])
     assert.deepEqual(whys({ ...good(), title: t }), [`#7's title "${t}" starts with a prefix`]);
   for (const t of ["Bake at 180: 20 minutes", "Fix the 3:00 cron"]) assert.deepEqual(whys({ ...good(), title: t }), []);
+});
+
+test("a title prefix with the g flag judges every issue alike", () => {
+  const config = { ...ISSUES, titlePrefix: /^Bug:/g };
+  const prefixed = { ...good(), title: "Bug: x" };
+  assert.equal(issueFindings(prefixed, config).length, 1);
+  assert.equal(issueFindings(prefixed, config).length, 1);
+});
+
+test("every finding names its rule by id", () => {
+  const bad = { ...good(), title: "Bug: x", labels: [...TASK, "stray"], parent: null, body: "" };
+  assert.deepEqual(
+    [...new Set(issueFindings(bad, ISSUES).map((f) => f.rule))],
+    ["stray-labels", "sections", "parent", "title"],
+  );
+});
+
+test("rule 4, section format: a checklist's every line is an item matching its pattern; a date is one real day", () => {
+  const ears = {
+    id: "criteria",
+    label: "Criteria",
+    about: "EARS.",
+    required: false,
+    items: { pattern: /^When\b.*\bshall\b/ },
+  };
+  const due = { id: "due", label: "Due", about: "When.", required: false, date: { warnDays: 3 } };
+  const kinds = ISSUES.kinds.map((k) => (k.id === "task" ? { ...k, sections: [...k.sections, ears, due] } : k));
+  const config = { ...ISSUES, kinds };
+  const judged = (done: string, criteria: string, day: string) =>
+    issueFindings(
+      {
+        ...good(),
+        body: `### What\n\nx\n\n### Definition of done\n\n${done}\n\n### Criteria\n\n${criteria}\n\n### Due\n\n${day}\n`,
+      },
+      config,
+    ).map((f) => `${f.rule}: ${f.why}. Fix: ${f.fix}`);
+  assert.deepEqual(judged("- [x] y\n- [ ] z", "- [ ] When it rains, the app shall warn", "2026-12-05"), []);
+  assert.deepEqual(judged("- [ ] y\nand z", "- [ ] It warns", "2026-02-30"), [
+    `section-format: #7's "Definition of done" has 1 line that isn't a checklist item. Fix: start every line with "- [ ] " or "- [x] "`,
+    `section-format: #7's "Criteria" has 1 of 1 items not matching /^When\\b.*\\bshall\\b/. Fix: write each item to match it`,
+    `section-format: #7's "Due" doesn't hold one date. Fix: write one date as YYYY-MM-DD`,
+  ]);
+  assert.deepEqual(
+    judged("- [ ] y", "_No response_", "_No response_"),
+    [],
+    "an empty optional section has no format to keep",
+  );
+});
+
+test("rule 7, no secrets: a title or body holding something shaped like a key is wrong, and the finding doesn't repeat it", () => {
+  const token = ["ghp", "a".repeat(36)].join("_");
+  const found = issueFindings(
+    { ...good(), title: `Use ${token}`, body: `${TASK_BODY}\n4111 1111 1111 1111\n` },
+    ISSUES,
+  );
+  assert.deepEqual(
+    found.map((f) => [f.rule, f.why, f.source]),
+    [
+      ["secrets", "#7's title holds something shaped like a GitHub token", 'docs/issue-rules.md: "Never paste a key."'],
+      ["secrets", "#7's body holds something shaped like a card number", 'docs/issue-rules.md: "Never paste a key."'],
+    ],
+  );
+  assert.ok(found.every((f) => !`${f.why}${f.fix}`.includes(token)));
 });

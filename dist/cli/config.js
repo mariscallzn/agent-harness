@@ -14,7 +14,15 @@ var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExte
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { housePreset as preset } from "../parts/issues/domain/house-preset.js";
 export const CONFIG_FILE = "agent-harness.config.ts";
+/** The harness's version, from its `package.json`, two folders up from here in `src/cli/` and in `dist/cli/` alike. */
+export const VERSION = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+/**
+ * The house preset (spec §6) as a project's `issues` section, quoting its rules at this version's tag:
+ * `issues: housePreset({ areas: [{ value: "app", about: "The app" }] })`.
+ */
+export const housePreset = (options) => preset(options, VERSION);
 /** The config in the project's folder; throws when it is missing or exports none. */
 export async function loadConfig(root) {
     const file = path.join(root, CONFIG_FILE);

@@ -4,6 +4,7 @@
  * remote, and the token from its login or `GH_TOKEN`. The runner is passed in, so tests answer from data.
  */
 import { spawnSync } from "node:child_process";
+import type { Activity } from "../domain/claims.ts";
 import type { Label } from "../domain/label-plan.ts";
 import type { IssueTracker, Stored, TrackedIssue } from "../ports/issue-tracker.ts";
 
@@ -27,10 +28,13 @@ type RestIssue = {
   html_url: string;
   labels: Array<{ name: string }>;
   comments: number;
+  created_at: string;
   parent_issue_url?: string | null;
   pull_request?: unknown;
 };
 type RestLabel = { name: string; color: string; description: string | null };
+type RestEvent = { event: string; created_at: string; label?: { name: string } };
+type RestComment = { body: string; created_at: string; html_url: string };
 
 const REPO = "repos/{owner}/{repo}";
 const names = (i: RestIssue): string[] => i.labels.map((l) => l.name);
@@ -62,9 +66,14 @@ function noteOf(gh: Gh, issue: RestIssue, marker: string): TrackedIssue["note"] 
   return found ? { id: found.url, body: found.body } : null;
 }
 
+/** Every open issue, oldest first, pull requests left out. */
+const openRest = (gh: Gh): RestIssue[] =>
+  list<RestIssue>(gh, `${REPO}/issues?state=open&sort=created&direction=asc&per_page=100`).filter(
+    (i) => !i.pull_request,
+  );
+
 function openIssues(gh: Gh, marker: string): TrackedIssue[] {
-  const query = "issues?state=open&sort=created&direction=asc&per_page=100";
-  const open = list<RestIssue>(gh, `${REPO}/${query}`).filter((i) => !i.pull_request);
+  const open = openRest(gh);
   const known = new Map(open.map((i) => [i.url, i]));
   const parentOf = (url: string | null | undefined): TrackedIssue["parent"] => {
     if (!url) return null;
@@ -78,14 +87,37 @@ function openIssues(gh: Gh, marker: string): TrackedIssue[] {
     body: i.body ?? "",
     labels: names(i),
     parent: parentOf(i.parent_issue_url),
+    created: new Date(i.created_at),
     note: noteOf(gh, i, marker),
   }));
+}
+
+/** `since` keeps the issues updated since then, which every issue created since then is; the rest are dropped. */
+function createdSince(gh: Gh, since: Date): ReturnType<IssueTracker["createdSince"]> {
+  const query = `issues?state=all&since=${since.toISOString()}&per_page=100`;
+  return list<RestIssue>(gh, `${REPO}/${query}`)
+    .filter((i) => !i.pull_request && new Date(i.created_at) >= since)
+    .map((i) => ({ number: i.number, created: new Date(i.created_at), body: i.body ?? "" }));
+}
+
+function activity(gh: Gh, number: number): Activity {
+  const events = list<RestEvent>(gh, `${REPO}/issues/${number}/events?per_page=100`);
+  const comments = list<RestComment>(gh, `${REPO}/issues/${number}/comments?per_page=100`);
+  return {
+    labeled: events
+      .filter((e) => e.event === "labeled" && e.label)
+      .map((e) => ({ label: e.label!.name, at: new Date(e.created_at) })),
+    comments: comments.map((c) => ({ body: c.body, at: new Date(c.created_at) })),
+  };
 }
 
 const labelPath = (name: string): string => `${REPO}/labels/${encodeURIComponent(name)}`;
 
 export const githubTracker = (gh: Gh): IssueTracker => ({
   openIssues: (marker) => openIssues(gh, marker),
+  openTitles: () => openRest(gh).map((i) => ({ number: i.number, title: i.title, url: i.html_url })),
+  createdSince: (since) => createdSince(gh, since),
+  activity: (number) => activity(gh, number),
   issue: (number) => stored(read<RestIssue>(gh, `${REPO}/issues/${number}`)),
   labels: () =>
     list<RestLabel>(gh, `${REPO}/labels?per_page=100`).map((l): Label => ({
@@ -97,6 +129,7 @@ export const githubTracker = (gh: Gh): IssueTracker => ({
     stored(
       send<RestIssue>(gh, "POST", `${REPO}/issues`, { ...issue, ...(parentId ? { parent_issue_id: parentId } : {}) }),
     ),
+  comment: (number, body) => send<RestComment>(gh, "POST", `${REPO}/issues/${number}/comments`, { body }).html_url,
   writeNote: (issue, body) => {
     if (issue.note) send(gh, "PATCH", issue.note.id, { body });
     else send(gh, "POST", `${REPO}/issues/${issue.number}/comments`, { body });

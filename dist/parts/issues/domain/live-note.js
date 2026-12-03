@@ -1,13 +1,15 @@
+import { rulesNamed } from "./finding.js";
+import { redacted } from "./secrets.js";
 export const MARKER = "<!-- agent-harness:issues -->";
 /** The comment's text for these findings. */
 export function noteText(findings, config) {
-    const file = config.rulesFile;
+    const file = rulesNamed(config);
     if (!findings.length)
-        return `${MARKER}\nThis issue keeps every rule of \`${file}\` now.\n`;
+        return `${MARKER}\nThis issue keeps every rule of ${file} now.\n`;
     const count = findings.length === 1 ? "a rule" : `${findings.length} rules`;
     const items = findings.map((f) => `- ${f.why}. Fix: ${f.fix}.`).join("\n");
     const footer = "Checked by `agent-harness issues check --live`; this comment changes as the issue does.";
-    return `${MARKER}\nThis issue breaks ${count} of \`${file}\`:\n\n${items}\n\n${footer}\n`;
+    return redacted(`${MARKER}\nThis issue breaks ${count} of ${file}:\n\n${items}\n\n${footer}\n`);
 }
 /**
  * What one judgement of an issue does: the findings it reports and the comment text to write, or null to write none.
