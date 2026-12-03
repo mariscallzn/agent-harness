@@ -40,10 +40,14 @@ test("forms then check, on the project's files; a flag an action doesn't take is
   const misused = runIssues(["forms", "--force"], { issues: ISSUES }, root);
   assert.equal(misused.code, 2);
   assert.match(misused.lines[0]!, /Unknown option '--force'/);
-  assert.deepEqual(
-    runIssues(["check", "--live", "--issue", "x"], { issues: ISSUES }, root).lines[0],
-    "--issue takes an issue number",
+  const misuse = (...args: string[]): string => runIssues(args, { issues: ISSUES }, root).lines[0]!;
+  assert.equal(misuse("check", "--live", "--issue", "x"), "--issue takes an issue number");
+  assert.equal(misuse("check", "--record-debt"), "--issue and --record-debt need --live");
+  assert.equal(
+    misuse("check", "--live", "--issue", "2", "--record-debt"),
+    "--record-debt records every open issue; leave out --issue",
   );
+  assert.equal(misuse("tree", "--since", "yesterday"), "--since takes a day as YYYY-MM-DD");
   fs.rmSync(root, { recursive: true });
 });
 
@@ -52,4 +56,6 @@ test("new: arguments that don't make a draft are a misuse with the usage made fr
   assert.equal(exit.code, 2);
   assert.equal(exit.lines[0], "give the issue a --title");
   assert.match(exit.lines[2]!, /^Usage: agent-harness issues new <kind>/);
+  const anonymous = runIssues(["new", "task", "--title", "t", "--what=x"], { issues: ISSUES }, ".");
+  assert.equal(anonymous.lines[0], "name who files it: --filed-by owner | claude");
 });

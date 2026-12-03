@@ -1,4 +1,4 @@
-/** Tests of what `new` was asked to create (spec §3, `new`, step 1). */
+/** Tests of what `new` was asked to create (spec §3, `new`, steps 1 and 3). */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseArgs } from "node:util";
@@ -6,7 +6,18 @@ import { draftFlags, draftFrom, usage } from "../../../../src/parts/issues/domai
 import { ISSUES } from "../../../fixtures/issues-config.ts";
 
 const LABELS = ["--area", "recipes", "--area", "search", "--status", "ready", "--priority", "P1", "--who", "claude"];
-const TASK = ["task", "--title", " Add it ", "--parent", "3", ...LABELS, "--what=x", "--done=- [ ] y"];
+const TASK = [
+  "task",
+  "--title",
+  " Add it ",
+  "--parent",
+  "3",
+  ...LABELS,
+  "--what=x",
+  "--done=- [ ] y",
+  "--filed-by",
+  "claude",
+];
 const draft = (args: string[]) =>
   draftFrom(parseArgs({ args, options: draftFlags(ISSUES), strict: true, allowPositionals: true }), ISSUES);
 
@@ -26,6 +37,14 @@ test("the arguments become a draft: the kind's label, one label per value, the b
   ]);
   assert.equal(d.issue.body, "### What\n\nx\n\n### Definition of done\n\n- [ ] y\n\n### Context\n\n_No response_\n");
   assert.equal(draft([...TASK, "--dry-run"]).dryRun, true);
+  assert.deepEqual(d.filer, { who: "claude", ownerAsked: false });
+  assert.deepEqual(draft([...TASK, "--owner-asked"]).filer, { who: "claude", ownerAsked: true });
+});
+
+test("--filed-by is required, and names a value of the who family", () => {
+  const without = TASK.slice(0, -2);
+  assert.throws(() => draft(without), /^Error: name who files it: --filed-by owner \| claude$/);
+  assert.throws(() => draft([...without, "--filed-by", "robot"]), /--filed-by owner \| claude/);
 });
 
 test("a section the kind doesn't have, a missing title or a bad parent number is refused", () => {
@@ -45,4 +64,6 @@ test("the usage text is made from the config: the real kinds, their sections and
   assert.match(text, /\n {2}task: --what\* --done\* --context\n/);
   assert.match(text, /\n {2}area: recipes, search\n/);
   assert.match(text, /Every kind but umbrella needs --parent/);
+  assert.match(text, /\n {2}--filed-by <who> \[--owner-asked\] \[--dry-run\]\n/);
+  assert.match(text, /gets the\nneeds-refinement status and counts against the limit of 3 in 12 hours\./);
 });

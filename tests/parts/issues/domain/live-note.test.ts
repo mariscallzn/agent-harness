@@ -5,8 +5,14 @@ import type { IssueFinding } from "../../../../src/parts/issues/domain/finding.t
 import { judgement, MARKER, noteText } from "../../../../src/parts/issues/domain/live-note.ts";
 import { ISSUES } from "../../../fixtures/issues-config.ts";
 
-const wrong: IssueFinding = { why: "#2's title starts with a prefix", source: "s", fix: "drop it", missing: false };
-const missing: IssueFinding = { why: "#2 has no parent", source: "s", fix: "add one", missing: true };
+const wrong: IssueFinding = {
+  why: "#2's title starts with a prefix",
+  source: "s",
+  fix: "drop it",
+  rule: "title",
+  missing: false,
+};
+const missing: IssueFinding = { why: "#2 has no parent", source: "s", fix: "add one", rule: "parent", missing: true };
 
 test("the comment opens with the marker and lists every finding with its fix, or says the issue keeps every rule", () => {
   assert.equal(
@@ -31,4 +37,10 @@ test("an issue event leaves alone an issue with no comment whose findings are al
   assert.equal(judgement([missing, wrong], null, true, ISSUES).report.length, 2);
   const commented = noteText([wrong], ISSUES);
   assert.equal(judgement([missing], commented, true, ISSUES).write, noteText([missing], ISSUES));
+});
+
+test("a rules file that is a link is named as a link", () => {
+  const linked = { ...ISSUES, rulesFile: "https://example.test/rules#6" };
+  assert.match(noteText([wrong], linked), /breaks a rule of \[the issue rules\]\(https:\/\/example\.test\/rules#6\):/);
+  assert.match(noteText([], linked), /keeps every rule of \[the issue rules\]\(https:\/\/example\.test\/rules#6\) now/);
 });

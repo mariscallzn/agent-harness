@@ -3,7 +3,7 @@
  * exactly what the config generates, no other file sits in the forms folder, and every quoted rule sentence is still
  * in the rules file. The config itself is checked before any command runs. No GitHub call.
  */
-import { findingLine } from "../domain/finding.js";
+import { findingLine, isLink } from "../domain/finding.js";
 import { formFindings } from "../domain/forms.js";
 import { sentenceProblems } from "../domain/rules-file.js";
 export function check(config, files) {
@@ -14,8 +14,6 @@ export function check(config, files) {
     ];
     if (problems.length)
         return { ok: false, lines: problems };
-    return {
-        ok: true,
-        lines: [`the config is sound, its rule sentences are written, and ${present.length} forms match it`],
-    };
+    const rules = isLink(config.rulesFile) ? "its rules are linked" : "its rule sentences are written";
+    return { ok: true, lines: [`the config is sound, ${rules}, and ${present.length} forms match it`] };
 }

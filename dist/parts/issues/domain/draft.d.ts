@@ -1,9 +1,11 @@
 import type { IssuesConfig } from "./config.ts";
+import type { Filer } from "./filer.ts";
 import type { Issue } from "./issue.ts";
-/** The draft issue (number 0, parent not yet looked up), the parent's number, and whether this is a dry run. */
+/** The draft issue (number 0, parent not yet looked up), the parent's number, who files it, and if it's a dry run. */
 export type Draft = {
     issue: Issue;
     parent: number | null;
+    filer: Filer;
     dryRun: boolean;
 };
 /** A flag as Node's `parseArgs` takes it. */

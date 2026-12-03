@@ -4,7 +4,7 @@
  * it: an issue event leaves alone an issue with no comment yet whose findings are all only missing. Pure.
  */
 import type { IssuesConfig } from "./config.ts";
-import type { IssueFinding } from "./finding.ts";
+import { type IssueFinding } from "./finding.ts";
 export declare const MARKER = "<!-- agent-harness:issues -->";
 /** The comment's text for these findings. */
 export declare function noteText(findings: IssueFinding[], config: IssuesConfig): string;

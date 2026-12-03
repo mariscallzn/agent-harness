@@ -47,3 +47,40 @@ test("the forms folder ends with a slash, and no protected label is empty", () =
     "protectedLabels: an entry is empty; name the label, or its start followed by *",
   ]);
 });
+
+test("a status family holds the claim and triage values, a who family exists, and the counts make sense", () => {
+  const families = ISSUES.families.filter((f) => f.name !== "status" && f.name !== "who");
+  assert.deepEqual(configProblems({ ...ISSUES, families }), [
+    'families: there is no "status" family; the claim and triage values are its values',
+    'families: there is no "who" family; --filed-by names one of its values',
+  ]);
+  const odd = {
+    ...ISSUES,
+    claim: { value: "taken", staleHours: 0 },
+    triage: "inbox",
+    limits: { issues: 1.5, hours: -1 },
+    labelSeparator: "",
+  };
+  assert.deepEqual(configProblems(odd), [
+    'claim.value: "taken" is not a value of the status family',
+    'triage: "inbox" is not a value of the status family',
+    "claim.staleHours: give the hours after which a claim is stale",
+    "limits.issues: give how many issues, 1 or more",
+    "limits.hours: give the window's hours",
+    'labelSeparator: is empty; use ":" or ": "',
+  ]);
+});
+
+test("a section's pattern is a RegExp, its warning days a whole number, and it is a checklist or a date, not both", () => {
+  const bad = [
+    { id: "a", label: "A", about: "a", required: true, items: { pattern: "^x" as unknown as RegExp } },
+    { id: "b", label: "B", about: "b", required: false, items: true as const, date: { warnDays: -1 } },
+  ];
+  const kinds = [...ISSUES.kinds, { id: "odd", name: "Odd", about: "x", sections: bad }];
+  assert.deepEqual(configProblems({ ...ISSUES, kinds, titlePrefix: "x" as unknown as RegExp }), [
+    'kinds: "odd": section "a": items.pattern is not a RegExp; write /…/',
+    'kinds: "odd": section "b" is both a checklist and a date; make it one',
+    'kinds: "odd": section "b": date.warnDays is not a whole number of days, 0 or more',
+    "titlePrefix: is not a RegExp; write /…/",
+  ]);
+});
