@@ -1,15 +1,28 @@
 {
   "name": "agent-harness",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Checks and commands that keep AI agents working safely and consistently in any repo, starting with GitHub issues.",
   "license": "MIT",
   "repository": "github:mariscallzn/agent-harness",
+  "bin": {
+    "agent-harness": "dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/cli/config.d.ts",
+      "default": "./dist/cli/config.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "check": "tsc --noEmit",
     "test": "node --test 'tests/**/*.test.ts'",
     "format": "prettier --write \"{src,tests}/**/*.ts\"",
@@ -19,5 +32,8 @@
     "@types/node": "26.6.10",
     "prettier": "3.10.1",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
   }
 }

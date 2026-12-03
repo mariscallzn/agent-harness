@@ -1,0 +1,35 @@
+# The live issue check, as a reusable workflow a project calls (decision 0004; spec §3, `check --live`). An issue event
+# judges that issue; the daily run judges every open issue and reports label drift. The caller chooses the triggers
+# and grants `issues: write`; the README shows the caller.
+name: issues-live
+
+on:
+  workflow_call:
+    inputs:
+      issue:
+        description: The issue an event is about; 0 for the daily run over every open issue.
+        type: number
+        default: 0
+      command:
+        description: How to run the harness. A project leaves the default; the harness's own repo runs its source.
+        type: string
+        default: npx --no-install agent-harness
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: ${{ inputs.command }} issues check --live ${{ inputs.issue > 0 && format('--issue {0}', inputs.issue) || '' }}

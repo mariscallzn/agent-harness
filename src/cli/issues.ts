@@ -1,0 +1,79 @@
+/**
+ * The issues part's commands, `agent-harness issues <action>` (spec §3): checks the config's `issues` section, reads
+ * the action's arguments, wires the adapters into its use case and returns how it ends.
+ */
+import { parseArgs } from "node:util";
+import { githubTracker, runGh } from "../parts/issues/adapters/github.ts";
+import { nodeFiles } from "../parts/issues/adapters/node-files.ts";
+import type { IssuesConfig } from "../parts/issues/domain/config.ts";
+import { configProblems } from "../parts/issues/domain/config-problems.ts";
+import { draftFlags, draftFrom, usage } from "../parts/issues/domain/draft.ts";
+import { check } from "../parts/issues/use-cases/check.ts";
+import { checkLive } from "../parts/issues/use-cases/check-live.ts";
+import { newIssue } from "../parts/issues/use-cases/new-issue.ts";
+import { showTree } from "../parts/issues/use-cases/show-tree.ts";
+import { syncLabels } from "../parts/issues/use-cases/sync-labels.ts";
+import { writeForms } from "../parts/issues/use-cases/write-forms.ts";
+import { CONFIG_FILE, type Config } from "./config.ts";
+import { fromReport, misuse, type Exit } from "./exit.ts";
+
+const HELP = [
+  "Usage: agent-harness issues <action>",
+  "  new <kind> …                  create an issue; `agent-harness issues new` alone lists its flags",
+  "  check [--live [--issue <n>]]  the forms and rule sentences; --live: the open issues on GitHub",
+  "  forms                         write the issue forms from the config",
+  "  tree                          the open issues as a tree",
+  "  labels-sync [--dry-run]       make GitHub's labels match the config",
+].join("\n");
+
+type Action = (args: string[], config: IssuesConfig, root: string) => Exit;
+const flagsOnly = (args: string[], options: Record<string, { type: "string" | "boolean" }>) =>
+  parseArgs({ args, options, strict: true, allowPositionals: false }).values;
+
+function newAction(args: string[], config: IssuesConfig): Exit {
+  let draft;
+  try {
+    draft = draftFrom(parseArgs({ args, options: draftFlags(config), strict: true, allowPositionals: true }), config);
+  } catch (err) {
+    return misuse(err instanceof Error ? err.message : String(err), usage(config));
+  }
+  return fromReport(newIssue(draft, config, githubTracker(runGh)));
+}
+
+function checkAction(args: string[], config: IssuesConfig, root: string): Exit {
+  const flags = flagsOnly(args, { live: { type: "boolean" }, issue: { type: "string" } });
+  if (!flags.live) return fromReport(check(config, nodeFiles(root)));
+  const only = flags.issue === undefined ? null : Number(flags.issue);
+  if (only !== null && !(Number.isInteger(only) && only > 0)) return misuse("--issue takes an issue number", HELP);
+  return fromReport(checkLive(githubTracker(runGh), config, only));
+}
+
+const ACTIONS: Record<string, Action> = {
+  new: newAction,
+  check: checkAction,
+  forms: (args, config, root) => (flagsOnly(args, {}), fromReport(writeForms(config, nodeFiles(root)))),
+  tree: (args, config) => (flagsOnly(args, {}), fromReport(showTree(githubTracker(runGh), config))),
+  "labels-sync": (args, config) => {
+    const flags = flagsOnly(args, { "dry-run": { type: "boolean" } });
+    return fromReport(syncLabels(githubTracker(runGh), config, flags["dry-run"] === true));
+  },
+};
+
+/** Runs `agent-harness issues <action> …` in the project at `root`. */
+export function runIssues(args: string[], config: Config, root: string): Exit {
+  const [name, ...rest] = args;
+  const action = name === undefined ? undefined : ACTIONS[name];
+  if (!action) return misuse(name ? `no action "${name}"` : "name an action", HELP);
+  if (!config.issues)
+    return { code: 1, lines: [`the issues part is off: add an \`issues\` section to ${CONFIG_FILE}`] };
+  const problems = configProblems(config.issues);
+  if (problems.length) return { code: 1, lines: problems.map((p) => `${CONFIG_FILE}: issues.${p}`) };
+  try {
+    return action(rest, config.issues, root);
+  } catch (err) {
+    if (err instanceof TypeError && "code" in err && String(err.code).startsWith("ERR_PARSE_ARGS")) {
+      return misuse(err.message, HELP);
+    }
+    throw err;
+  }
+}
