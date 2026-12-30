@@ -136,8 +136,11 @@ never judged. [kept]
   prints how many GitHub calls are done, at least every 10 seconds. [new]
 - Keeps **one comment** on each issue that breaks a rule, found by a marker on its first line, and edits it as the
   issue changes; when the issue keeps every rule, the comment says so. [kept]
-- On an issue event, an issue with no comment yet whose only findings are *missing* is left alone, so an issue being
-  set up isn't nagged. The daily run reports those too. [kept]
+- On an issue event, which the reusable workflow marks with `--event` (it needs `--issue`), an issue with no comment
+  yet whose only findings are *missing* is left alone, so an issue being set up isn't nagged. The daily run, and a run
+  by hand with `--issue`, report those too. [kept, `--event` new]
+- `--dry-run` prints the same findings, ends with the same exit code and writes nothing, and says how many comments a
+  real run would add or edit. It can't be joined with `--record-debt`, which writes a file. [new]
 - **Known debt:** a project may keep a file, at `knownDebt`, listing findings that existed when it adopted the
   harness: a JSON array of `{ "issue": <number>, "rule": "<rule id>" }`, sorted by issue then rule. A listed finding
   is reported, not failed. A listed finding that no longer occurs fails the run, with the fix "remove this entry", so
@@ -174,8 +177,9 @@ agent permissions make it ask the owner first. [changed: protected labels]
 
 The harness doesn't decide a project's permissions; it makes the safe split possible. `new`, `check`, `forms` and
 `tree` hold their own limits, so a project can let agents run them without asking. `labels-sync` deletes, and
-`check --live` writes comments, so a project normally keeps those for the owner and for CI. A project that wants the
-tool to be the only way in also blocks raw `gh issue` and `gh label` writes in its own agent hooks.
+`check --live` without `--dry-run` writes comments, so a project normally keeps those for the owner and for
+CI. A project that wants the tool to be the only way in also blocks raw `gh issue` and `gh label` writes in its own
+agent hooks.
 
 ## 5. The harness's own issues
 

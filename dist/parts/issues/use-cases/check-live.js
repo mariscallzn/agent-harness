@@ -5,7 +5,7 @@
  * file from today's findings, only when it doesn't exist yet. The daily run also reports the changes the label sync
  * would make, likely abandoned claims and due dates. Fails when an issue breaks a rule outside the known debt, or when
  * the one issue asked about is closed or doesn't exist: closed issues are never judged. What it prints goes to CI's
- * log, so any secret in it is blanked.
+ * log, so any secret in it is blanked. `--dry-run` prints the same and writes nothing.
  */
 import { claimLabel, lastActivity, staleLine } from "../domain/claims.js";
 import { dueLines } from "../domain/due-dates.js";
@@ -26,10 +26,10 @@ function staleClaims(issues, tracker, config, now) {
     const lines = claimed.flatMap((i) => staleLine(i, lastActivity(tracker.activity(i.number), config, MARKER), config, now) ?? []);
     return indented("Likely abandoned claims:", lines);
 }
-/** Judges one issue: keeps its comment current, and returns what to report and whether it fails the run. */
-function judgeOne(issue, found, debt, event, tracker, config) {
-    const { report, write } = judgement(found, issue.note?.body ?? null, event, config);
-    if (write !== null)
+/** Judges one issue: keeps its comment current unless the run is dry, and returns what to report, if it fails the run and if its comment changes. */
+function judgeOne(issue, found, debt, run, tracker, config) {
+    const { report, write } = judgement(found, issue.note?.body ?? null, run.event, config);
+    if (write !== null && !run.dryRun)
         tracker.writeNote(issue, write);
     const owed = new Set(debt.map(debtKey));
     const isDebt = (f) => owed.has(debtKey({ issue: issue.number, rule: f.rule }));
@@ -37,6 +37,7 @@ function judgeOne(issue, found, debt, event, tracker, config) {
     return {
         lines: lines.length ? [`#${issue.number} ${issue.title}`, ...lines] : [],
         fails: report.some((f) => !isDebt(f)),
+        comments: write !== null,
     };
 }
 /** The known debt, or the debt this run records; what to say about it first. */
@@ -65,7 +66,7 @@ export function checkLive(tracker, files, clock, config, run) {
     const judged = issues.map((issue) => ({ issue, found: issueFindings(issue, config) }));
     const found = judged.flatMap(({ issue, found }) => found.map((f) => ({ issue: issue.number, rule: f.rule })));
     const { debt, lines } = knownDebt(files, config, found, run.recordDebt);
-    const results = judged.map(({ issue, found }) => judgeOne(issue, found, debt, run.only !== null, tracker, config));
+    const results = judged.map(({ issue, found }) => judgeOne(issue, found, debt, run, tracker, config));
     lines.push(...results.flatMap((r) => r.lines));
     const paid = staleDebt(debt, found, run.only === null ? null : [run.only]);
     lines.push(...paid.map((d) => `${path}: issue #${d.issue}, rule ${d.rule}: no longer occurs. Fix: remove this entry.`));
@@ -73,6 +74,10 @@ export function checkLive(tracker, files, clock, config, run) {
         const now = clock.now();
         lines.push(...labelDrift(tracker, config), ...staleClaims(issues, tracker, config, now));
         lines.push(...indented("Due dates:", dueLines(issues, config, now)));
+    }
+    if (run.dryRun) {
+        const count = results.filter((r) => r.comments).length;
+        lines.push(`Dry run: nothing written; a real run would add or edit ${count} comment${count === 1 ? "" : "s"}`);
     }
     const broken = results.filter((r) => r.fails).length;
     lines.push(broken ? `${broken} issue${broken > 1 ? "s" : ""} with rule breaks` : "every rule holds");

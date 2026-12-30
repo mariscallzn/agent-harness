@@ -26,6 +26,8 @@ const HELP = [
   "  new <kind> …                  create an issue; `agent-harness issues new` alone lists its flags",
   "  check                         the forms and rule sentences, offline",
   "  check --live [--issue <n>]    the open issues on GitHub; known debt is reported, not failed",
+  "  check --live --dry-run        the same, writing no comment",
+  "  check --live --issue <n> --event  for CI, on an issue event: leaves alone an issue still being set up",
   "  check --live --record-debt    also write the known-debt file from today's findings, if there is none",
   "  forms                         write the issue forms from the config",
   "  tree [--since <YYYY-MM-DD>]   the open issues as a tree; --since: only those created since, with their filer",
@@ -50,16 +52,22 @@ function checkAction(args: string[], config: IssuesConfig, root: string): Exit {
   const flags = flagsOnly(args, {
     live: { type: "boolean" },
     issue: { type: "string" },
+    event: { type: "boolean" },
     "record-debt": { type: "boolean" },
+    "dry-run": { type: "boolean" },
   });
   const recordDebt = flags["record-debt"] === true;
-  if (!flags.live && (recordDebt || flags.issue !== undefined))
-    return misuse("--issue and --record-debt need --live", HELP);
+  const dryRun = flags["dry-run"] === true;
+  const event = flags.event === true;
+  if (!flags.live && (recordDebt || dryRun || event || flags.issue !== undefined))
+    return misuse("--issue, --event, --record-debt and --dry-run need --live", HELP);
   if (!flags.live) return fromReport(check(config, nodeFiles(root)));
   const only = flags.issue === undefined ? null : Number(flags.issue);
   if (only !== null && !(Number.isInteger(only) && only > 0)) return misuse("--issue takes an issue number", HELP);
   if (only !== null && recordDebt) return misuse("--record-debt records every open issue; leave out --issue", HELP);
-  const run = { only, recordDebt };
+  if (event && only === null) return misuse("--event needs --issue: the issue the event is about", HELP);
+  if (dryRun && recordDebt) return misuse("--record-debt writes a file; leave out --dry-run", HELP);
+  const run = { only, event, recordDebt, dryRun };
   const gh = withProgress(runGh, systemClock, (line) => process.stderr.write(`${line}\n`));
   return fromReport(checkLive(githubTracker(gh), nodeFiles(root), systemClock, config, run));
 }
