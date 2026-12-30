@@ -124,10 +124,16 @@ Claude sessions can't reach GitHub's GraphQL API. [kept]
 The config is sound; every committed form is exactly what `forms` generates; no extra file sits in the forms folder;
 every quoted rule sentence is still in the rules file. No GitHub call. [kept, plus the config checks above]
 
-### `check --live`: the open issues on GitHub, in CI
+### `check --live`: the open issues on GitHub, in CI or by hand
 
-Runs on each issue event for that issue, and once a day for every open issue. Closed issues are never judged. [kept]
+In CI, runs on each issue event for that issue, and once a day for every open issue. By hand, `--issue <n>` judges one
+issue, and no `--issue` every open one, as the daily run does; that uses no GitHub Actions minutes. Closed issues are
+never judged. [kept]
 
+- `--issue <n>` reads only that issue, its comments and its parent. When it's closed or doesn't exist, the run says so
+  and fails; the reusable workflow skips an event on a closed issue. [new]
+- A run over every open issue reads the repo's comments in pages, not issue by issue. While the live check runs, it
+  prints how many GitHub calls are done, at least every 10 seconds. [new]
 - Keeps **one comment** on each issue that breaks a rule, found by a marker on its first line, and edits it as the
   issue changes; when the issue keeps every rule, the comment says so. [kept]
 - On an issue event, an issue with no comment yet whose only findings are *missing* is left alone, so an issue being

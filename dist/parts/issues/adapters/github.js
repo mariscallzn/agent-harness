@@ -13,6 +13,8 @@ export const runGh = (args, input) => {
     return r.stdout;
 };
 const REPO = "repos/{owner}/{repo}";
+/** The most items GitHub gives per page. */
+const PAGE = 100;
 const names = (i) => i.labels.map((l) => l.name);
 const numberIn = (url) => (url ? Number(/\/(\d+)$/.exec(url)?.[1]) : null);
 const stored = (i) => ({
@@ -32,35 +34,71 @@ function send(gh, method, path, body) {
     const out = body ? gh([...args, "--input", "-"], JSON.stringify(body)) : gh(args);
     return (out.trim() ? JSON.parse(out) : {});
 }
-/** The comment on `issue` that starts with `marker`; an issue with no comments costs no call. */
-function noteOf(gh, issue, marker) {
-    if (!issue.comments)
-        return null;
-    const comments = list(gh, `${issue.url}/comments?per_page=100`);
-    const found = comments.find((c) => c.body.startsWith(marker));
-    return found ? { id: found.url, body: found.body } : null;
+/** Every item of a REST list, one call per page, so a long read is many short calls and its progress can be told. */
+function pageByPage(gh, path, query = "") {
+    const all = [];
+    for (let page = 1;; page++) {
+        const items = read(gh, `${path}?${query}per_page=${PAGE}&page=${page}`);
+        all.push(...items);
+        if (items.length < PAGE)
+            return all;
+    }
+}
+/** The live check's comment on each issue that has one, by the issue's address: the first that starts with `marker`. */
+function notesIn(comments, marker) {
+    const notes = new Map();
+    for (const c of comments) {
+        if (c.body.startsWith(marker) && !notes.has(c.issue_url))
+            notes.set(c.issue_url, { id: c.url, body: c.body });
+    }
+    return notes;
 }
 /** Every open issue, oldest first, pull requests left out. */
-const openRest = (gh) => list(gh, `${REPO}/issues?state=open&sort=created&direction=asc&per_page=100`).filter((i) => !i.pull_request);
+const openRest = (gh) => pageByPage(gh, `${REPO}/issues`, "state=open&sort=created&direction=asc&").filter((i) => !i.pull_request);
+const tracked = (i, parent, note) => ({
+    number: i.number,
+    title: i.title,
+    body: i.body ?? "",
+    labels: names(i),
+    parent,
+    created: new Date(i.created_at),
+    note,
+});
+const parentFrom = (p) => ({ number: p.number, labels: names(p) });
+/** The comments are read for the whole repo at once, in pages: one call per issue would take minutes on a big repo. */
 function openIssues(gh, marker) {
     const open = openRest(gh);
+    const commented = open.some((i) => i.comments);
+    const notes = notesIn(commented ? pageByPage(gh, `${REPO}/issues/comments`) : [], marker);
     const known = new Map(open.map((i) => [i.url, i]));
     const parentOf = (url) => {
         if (!url)
             return null;
         const p = known.get(url) ?? read(gh, url); // a closed parent isn't in the list
         known.set(url, p);
-        return { number: p.number, labels: names(p) };
+        return parentFrom(p);
     };
-    return open.map((i) => ({
-        number: i.number,
-        title: i.title,
-        body: i.body ?? "",
-        labels: names(i),
-        parent: parentOf(i.parent_issue_url),
-        created: new Date(i.created_at),
-        note: noteOf(gh, i, marker),
-    }));
+    return open.map((i) => tracked(i, parentOf(i.parent_issue_url), notes.get(i.url) ?? null));
+}
+/** The issue GitHub has under this number, or null when it has none: never there (404) or deleted (410). */
+function restIssue(gh, number) {
+    try {
+        return read(gh, `${REPO}/issues/${number}`);
+    }
+    catch (err) {
+        if (err instanceof Error && /\(HTTP 4(?:04|10)\)/.test(err.message))
+            return null;
+        throw err;
+    }
+}
+/** Reads the issue, its own comments when it has any, and its parent: never another issue's comments. */
+function openIssue(gh, number, marker) {
+    const i = restIssue(gh, number);
+    if (!i || i.state !== "open" || i.pull_request)
+        return null;
+    const comments = i.comments ? list(gh, `${REPO}/issues/${number}/comments?per_page=100`) : [];
+    const parent = i.parent_issue_url ? parentFrom(read(gh, i.parent_issue_url)) : null;
+    return tracked(i, parent, notesIn(comments, marker).get(i.url) ?? null);
 }
 /** `since` keeps the issues updated since then, which every issue created since then is; the rest are dropped. */
 function createdSince(gh, since) {
@@ -82,6 +120,7 @@ function activity(gh, number) {
 const labelPath = (name) => `${REPO}/labels/${encodeURIComponent(name)}`;
 export const githubTracker = (gh) => ({
     openIssues: (marker) => openIssues(gh, marker),
+    openIssue: (number, marker) => openIssue(gh, number, marker),
     openTitles: () => openRest(gh).map((i) => ({ number: i.number, title: i.title, url: i.html_url })),
     createdSince: (since) => createdSince(gh, since),
     activity: (number) => activity(gh, number),

@@ -16,7 +16,7 @@ const MAIN = path.resolve(import.meta.dirname, "../../src/cli/main.ts");
 const BIN = fs.mkdtempSync(path.join(os.tmpdir(), "agent-harness-bin-"));
 fs.writeFileSync(
   path.join(BIN, "gh"),
-  '#!/bin/sh\nfor a in "$@"; do [ "$a" = "--slurp" ] && { echo "[[]]"; exit 0; }; done\necho "gh: refused in tests" >&2\nexit 1\n',
+  '#!/bin/sh\nfor a in "$@"; do case "$a" in --slurp) echo "[[]]"; exit 0;; *"&page="*) echo "[]"; exit 0;; esac; done\necho "gh: refused in tests" >&2\nexit 1\n',
   { mode: 0o755 },
 );
 const env = { ...process.env, PATH: `${BIN}${path.delimiter}${process.env.PATH}` };

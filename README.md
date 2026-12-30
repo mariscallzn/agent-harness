@@ -93,6 +93,10 @@ A project needs Node 24 or later and the [GitHub CLI](https://cli.github.com/) (
 
    GitHub runs issue and scheduled workflows only from the default branch, so it starts once this is on `main`.
 
+   This step is optional. In a private repo each run uses the account's GitHub Actions minutes, at least one per issue
+   event. To spend none, leave the workflow out and run the same check on your own machine:
+   `agent-harness issues check --live`, or with `--issue <n>` after changing one issue.
+
 ## Commands
 
 | Command                                                                                                                                   | What it does                                                                                                                      |

@@ -2,10 +2,12 @@
  * The issues part's commands, `agent-harness issues <action>` (spec §3): checks the config's `issues` section, reads
  * the action's arguments, wires the adapters into its use case and returns how it ends.
  */
+import process from "node:process";
 import { parseArgs } from "node:util";
 import { systemClock } from "../parts/issues/adapters/clock.js";
 import { githubTracker, runGh } from "../parts/issues/adapters/github.js";
 import { nodeFiles } from "../parts/issues/adapters/node-files.js";
+import { withProgress } from "../parts/issues/adapters/progress.js";
 import { configProblems } from "../parts/issues/domain/config-problems.js";
 import { draftFlags, draftFrom, usage } from "../parts/issues/domain/draft.js";
 import { dayOf } from "../parts/issues/domain/section-format.js";
@@ -55,7 +57,8 @@ function checkAction(args, config, root) {
     if (only !== null && recordDebt)
         return misuse("--record-debt records every open issue; leave out --issue", HELP);
     const run = { only, recordDebt };
-    return fromReport(checkLive(githubTracker(runGh), nodeFiles(root), systemClock, config, run));
+    const gh = withProgress(runGh, systemClock, (line) => process.stderr.write(`${line}\n`));
+    return fromReport(checkLive(githubTracker(gh), nodeFiles(root), systemClock, config, run));
 }
 function treeAction(args, config) {
     const flags = flagsOnly(args, { since: { type: "string" } });

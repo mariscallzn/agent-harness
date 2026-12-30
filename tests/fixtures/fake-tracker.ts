@@ -29,6 +29,10 @@ export function fakeTracker(issues: FakeIssue[], labels: Label[], drop: string[]
   };
   const tracker: IssueTracker = {
     openIssues: () => issues.filter((i) => i.open !== false).map(tracked),
+    openIssue: (n) => {
+      const found = issues.find((i) => i.number === n && i.open !== false);
+      return found ? tracked(found) : null;
+    },
     openTitles: () =>
       issues.filter((i) => i.open !== false).map((i) => ({ number: i.number, title: i.title, url: stored(i).url })),
     createdSince: (since) =>
