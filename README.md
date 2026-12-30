@@ -8,12 +8,13 @@ What the issues part does is in [`docs/parts/issues.md`](docs/parts/issues.md); 
 
 ## Install
 
-A project needs Node 24 or later and the [GitHub CLI](https://cli.github.com/) (`gh`), logged in.
+A project needs Node 24 or later and the [GitHub CLI](https://cli.github.com/) (`gh`), logged in. Its
+`package.json` says `"type": "module"`: with `"commonjs"`, which `npm init` may write, Node can't load the config file.
 
 1. **Depend on a tag** (decision 0003):
 
    ```sh
-   npm install --save-dev "github:mariscallzn/agent-harness#v0.2.0"
+   npm install --save-dev "github:mariscallzn/agent-harness#v0.3.0"
    ```
 
 2. **Write `agent-harness.config.ts`** at the project's root, starting from the house preset (spec §6): the kinds,
@@ -86,7 +87,7 @@ A project needs Node 24 or later and the [GitHub CLI](https://cli.github.com/) (
      group: issues-${{ github.event.issue.number || 'daily' }}
    jobs:
      check:
-       uses: mariscallzn/agent-harness/.github/workflows/issues-live.yml@v0.2.0
+       uses: mariscallzn/agent-harness/.github/workflows/issues-live.yml@v0.3.0
        with:
          issue: ${{ github.event.issue.number || 0 }}
    ```
