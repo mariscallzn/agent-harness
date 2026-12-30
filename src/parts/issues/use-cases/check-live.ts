@@ -5,7 +5,7 @@
  * file from today's findings, only when it doesn't exist yet. The daily run also reports the changes the label sync
  * would make, likely abandoned claims and due dates. Fails when an issue breaks a rule outside the known debt, or when
  * the one issue asked about is closed or doesn't exist: closed issues are never judged. What it prints goes to CI's
- * log, so any secret in it is blanked.
+ * log, so any secret in it is blanked. `--dry-run` prints the same and writes nothing.
  */
 import { claimLabel, lastActivity, staleLine } from "../domain/claims.ts";
 import type { IssuesConfig } from "../domain/config.ts";
@@ -21,8 +21,11 @@ import type { Clock } from "../ports/clock.ts";
 import type { IssueTracker, TrackedIssue } from "../ports/issue-tracker.ts";
 import type { RepoFiles } from "../ports/repo-files.ts";
 
-/** Which issues a run judges (`only`: one, on an issue event; null: every open issue), and if it records the debt. */
-export type LiveRun = { only: number | null; recordDebt: boolean };
+/**
+ * Which issues a run judges (`only`: one; null: every open issue), if it runs on an issue event (an issue still being
+ * set up is left alone), if it records the debt, and if it writes nothing (`dryRun`).
+ */
+export type LiveRun = { only: number | null; event: boolean; recordDebt: boolean; dryRun: boolean };
 
 const indented = (head: string, lines: string[]): string[] =>
   lines.length ? [head, ...lines.map((l) => `  ${l}`)] : [];
@@ -43,23 +46,24 @@ function staleClaims(issues: TrackedIssue[], tracker: IssueTracker, config: Issu
   return indented("Likely abandoned claims:", lines);
 }
 
-/** Judges one issue: keeps its comment current, and returns what to report and whether it fails the run. */
+/** Judges one issue: keeps its comment current unless the run is dry, and returns what to report, if it fails the run and if its comment changes. */
 function judgeOne(
   issue: TrackedIssue,
   found: IssueFinding[],
   debt: Debt[],
-  event: boolean,
+  run: LiveRun,
   tracker: IssueTracker,
   config: IssuesConfig,
-): { lines: string[]; fails: boolean } {
-  const { report, write } = judgement(found, issue.note?.body ?? null, event, config);
-  if (write !== null) tracker.writeNote(issue, write);
+): { lines: string[]; fails: boolean; comments: boolean } {
+  const { report, write } = judgement(found, issue.note?.body ?? null, run.event, config);
+  if (write !== null && !run.dryRun) tracker.writeNote(issue, write);
   const owed = new Set(debt.map(debtKey));
   const isDebt = (f: IssueFinding): boolean => owed.has(debtKey({ issue: issue.number, rule: f.rule }));
   const lines = report.map((f) => `  ${f.why}. Fix: ${f.fix}.${isDebt(f) ? " (known debt)" : ""}`);
   return {
     lines: lines.length ? [`#${issue.number} ${issue.title}`, ...lines] : [],
     fails: report.some((f) => !isDebt(f)),
+    comments: write !== null,
   };
 }
 
@@ -100,7 +104,7 @@ export function checkLive(
   const judged = issues.map((issue) => ({ issue, found: issueFindings(issue, config) }));
   const found = judged.flatMap(({ issue, found }) => found.map((f) => ({ issue: issue.number, rule: f.rule })));
   const { debt, lines } = knownDebt(files, config, found, run.recordDebt);
-  const results = judged.map(({ issue, found }) => judgeOne(issue, found, debt, run.only !== null, tracker, config));
+  const results = judged.map(({ issue, found }) => judgeOne(issue, found, debt, run, tracker, config));
   lines.push(...results.flatMap((r) => r.lines));
   const paid = staleDebt(debt, found, run.only === null ? null : [run.only]);
   lines.push(
@@ -110,6 +114,10 @@ export function checkLive(
     const now = clock.now();
     lines.push(...labelDrift(tracker, config), ...staleClaims(issues, tracker, config, now));
     lines.push(...indented("Due dates:", dueLines(issues, config, now)));
+  }
+  if (run.dryRun) {
+    const count = results.filter((r) => r.comments).length;
+    lines.push(`Dry run: nothing written; a real run would add or edit ${count} comment${count === 1 ? "" : "s"}`);
   }
   const broken = results.filter((r) => r.fails).length;
   lines.push(broken ? `${broken} issue${broken > 1 ? "s" : ""} with rule breaks` : "every rule holds");

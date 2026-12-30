@@ -31,9 +31,13 @@ const task = (n: number, over: Partial<FakeIssue> = {}): FakeIssue => ({
 const LABELS = labelsOf(allLabels(ISSUES));
 const NOW = new Date("2026-12-03T12:00:00Z");
 const DEBT = ".github/issues-known-debt.json";
-/** A live run: every open issue, or only issue `only`, with these project files and config. */
+const RUN = { only: null, event: false, recordDebt: false, dryRun: false };
+/** A live run by hand: every open issue, or only issue `only`, with these project files and config. */
 const live = (tracker: IssueTracker, only: number | null, files: RepoFiles = memoryFiles().repo, config = ISSUES) =>
-  checkLive(tracker, files, { now: () => NOW }, config, { only, recordDebt: false });
+  checkLive(tracker, files, { now: () => NOW }, config, { ...RUN, only });
+/** The same on an issue event, as the reusable workflow runs it. */
+const onEvent = (tracker: IssueTracker, only: number) =>
+  checkLive(tracker, memoryFiles().repo, { now: () => NOW }, ISSUES, { ...RUN, only, event: true });
 
 test("comments once on a broken issue, keeps the comment current, says when it's fixed, and fails while broken", () => {
   const { tracker, writes, issues } = fakeTracker([umbrella(), task(2, { title: "Bug: it broke" }), task(3)], LABELS);
@@ -61,12 +65,44 @@ test("an issue event judges that issue alone, and leaves one that only lacks a l
     [umbrella(), task(2, { parent: null, labels: TASK.slice(0, 4) }), task(3, { title: "Bug: x" })],
     LABELS,
   );
-  assert.deepEqual(live(tracker, 2), { ok: true, lines: ["every rule holds"] });
+  assert.deepEqual(onEvent(tracker, 2), { ok: true, lines: ["every rule holds"] });
   assert.deepEqual(writes, []);
   const daily = live(tracker, null);
   assert.equal(daily.lines.at(-1), "2 issues with rule breaks");
   assert.match(issues[1]!.note!.body, /no who label[\s\S]*no parent/);
-  assert.equal(live(tracker, 2).ok, false, "once commented, an event keeps the comment whole");
+  assert.equal(onEvent(tracker, 2).ok, false, "once commented, an event keeps the comment whole");
+});
+
+test("one issue checked by hand reports what it lacks and fails, with no comment from the check yet", () => {
+  const { tracker, writes } = fakeTracker([umbrella(), task(2, { parent: null, labels: TASK.slice(0, 4) })], LABELS);
+  const r = live(tracker, 2);
+  assert.equal(r.ok, false);
+  assert.match(r.lines.join("\n"), /no who label[\s\S]*no parent[\s\S]*1 issue with rule breaks/);
+  assert.deepEqual(writes, ["add note on #2"]);
+});
+
+test("a dry run finds and fails the same, writes nothing, and counts the comments a real run would write", () => {
+  const issues = () => [
+    umbrella(),
+    task(2, { title: "Bug: x" }),
+    task(3, { note: { id: "n", body: `${MARKER}\nold` } }),
+  ];
+  const dry = (only: number | null, from = issues()) => {
+    const { tracker, writes } = fakeTracker(from, LABELS);
+    const r = checkLive(tracker, memoryFiles().repo, { now: () => NOW }, ISSUES, { ...RUN, only, dryRun: true });
+    assert.deepEqual(writes, []);
+    return r;
+  };
+  const line = (n: string): string => `Dry run: nothing written; a real run would add or edit ${n}`;
+  const { tracker, writes } = fakeTracker(issues(), LABELS);
+  const real = live(tracker, null);
+  assert.equal(writes.length, 2);
+  assert.deepEqual(dry(null), {
+    ok: real.ok,
+    lines: [...real.lines.slice(0, -1), line("2 comments"), real.lines.at(-1)],
+  });
+  assert.deepEqual(dry(2).lines.slice(-2), [line("1 comment"), "1 issue with rule breaks"]);
+  assert.deepEqual(dry(1), { ok: true, lines: [line("0 comments"), "every rule holds"] });
 });
 
 test("a run on an issue that is closed or doesn't exist says so and fails", () => {
@@ -167,7 +203,7 @@ test("--record-debt writes today's findings, sorted, only when the file doesn't 
     LABELS,
   );
   const { repo, files } = memoryFiles();
-  const record = () => checkLive(tracker, repo, { now: () => NOW }, ISSUES, { only: null, recordDebt: true });
+  const record = () => checkLive(tracker, repo, { now: () => NOW }, ISSUES, { ...RUN, recordDebt: true });
   const r = record();
   assert.equal(r.ok, true);
   assert.equal(r.lines[0], `recorded 3 findings as known debt in ${DEBT}; commit it with the owner's go`);

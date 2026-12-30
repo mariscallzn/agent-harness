@@ -34,4 +34,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: ${{ inputs.command }} issues check --live ${{ inputs.issue > 0 && format('--issue {0}', inputs.issue) || '' }}
+      - run: ${{ inputs.command }} issues check --live ${{ inputs.issue > 0 && format('--issue {0} --event', inputs.issue) || '' }}

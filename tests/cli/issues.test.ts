@@ -42,7 +42,13 @@ test("forms then check, on the project's files; a flag an action doesn't take is
   assert.match(misused.lines[0]!, /Unknown option '--force'/);
   const misuse = (...args: string[]): string => runIssues(args, { issues: ISSUES }, root).lines[0]!;
   assert.equal(misuse("check", "--live", "--issue", "x"), "--issue takes an issue number");
-  assert.equal(misuse("check", "--record-debt"), "--issue and --record-debt need --live");
+  assert.equal(misuse("check", "--record-debt"), "--issue, --event, --record-debt and --dry-run need --live");
+  assert.equal(misuse("check", "--dry-run"), "--issue, --event, --record-debt and --dry-run need --live");
+  assert.equal(misuse("check", "--live", "--event"), "--event needs --issue: the issue the event is about");
+  assert.equal(
+    misuse("check", "--live", "--record-debt", "--dry-run"),
+    "--record-debt writes a file; leave out --dry-run",
+  );
   assert.equal(
     misuse("check", "--live", "--issue", "2", "--record-debt"),
     "--record-debt records every open issue; leave out --issue",

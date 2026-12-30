@@ -96,6 +96,7 @@ A project needs Node 24 or later and the [GitHub CLI](https://cli.github.com/) (
    This step is optional. In a private repo each run uses the account's GitHub Actions minutes, at least one per issue
    event. To spend none, leave the workflow out and run the same check on your own machine:
    `agent-harness issues check --live`, or with `--issue <n>` after changing one issue.
+   Add `--dry-run` to print what breaks a rule without writing comments: try it first on a repo with many old issues.
 
 ## Commands
 
@@ -103,13 +104,14 @@ A project needs Node 24 or later and the [GitHub CLI](https://cli.github.com/) (
 | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `agent-harness issues new <kind> --title … --parent <n> --<family> <value>… --<section>="…" --filed-by <who> [--owner-asked] [--dry-run]` | Creates an issue, refusing one that breaks a rule, repeats an open title or passes the filer's limit. Alone, it prints its flags. |
 | `agent-harness issues check`                                                                                                              | The forms match the config and the rule sentences are written. Offline.                                                           |
-| `agent-harness issues check --live [--issue <n>] [--record-debt]`                                                                         | Judges the open issues on GitHub and keeps one comment on each that breaks a rule; daily, also stale claims and due dates.        |
+| `agent-harness issues check --live [--issue <n>] [--record-debt] [--dry-run]`                                                             | Judges the open issues on GitHub and keeps one comment on each that breaks a rule; daily, also stale claims and due dates.        |
 | `agent-harness issues forms`                                                                                                              | Writes the issue forms from the config.                                                                                           |
 | `agent-harness issues tree [--since <YYYY-MM-DD>]`                                                                                        | Prints the open issues as a tree; since a day, only those created since, with their filer.                                        |
 | `agent-harness issues labels-sync [--dry-run]`                                                                                            | Makes GitHub's labels match the config; protected labels are never touched.                                                       |
 
-`labels-sync` deletes labels and `check --live` writes comments, so a project normally keeps them for the owner and
-for CI (spec §4). `new`, `check`, `forms` and `tree` hold their own limits, so agents may run them without asking.
+`labels-sync` deletes labels and `check --live` without `--dry-run` writes comments, so a project normally keeps
+them for the owner and for CI (spec §4). `new`, `check`, `forms` and `tree` hold their own limits, so agents may run
+them without asking.
 
 ## Upgrading
 
