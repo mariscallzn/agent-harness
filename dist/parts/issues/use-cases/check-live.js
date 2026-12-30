@@ -1,10 +1,11 @@
 /**
- * `agent-harness issues check --live` (spec §3, `check --live`), in CI: judges the open issues on GitHub, or one on
- * an issue event, and keeps one comment current on each that breaks a rule. A finding listed in the project's
+ * `agent-harness issues check --live` (spec §3, `check --live`), in CI or by hand: judges the open issues on GitHub,
+ * or one alone, and keeps one comment current on each that breaks a rule. A finding listed in the project's
  * known-debt file is reported, not failed; a listed finding that no longer occurs fails. `--record-debt` writes that
  * file from today's findings, only when it doesn't exist yet. The daily run also reports the changes the label sync
- * would make, likely abandoned claims and due dates. Fails when an issue breaks a rule outside the known debt. Closed
- * issues are never judged. What it prints goes to CI's log, so any secret in it is blanked.
+ * would make, likely abandoned claims and due dates. Fails when an issue breaks a rule outside the known debt, or when
+ * the one issue asked about is closed or doesn't exist: closed issues are never judged. What it prints goes to CI's
+ * log, so any secret in it is blanked.
  */
 import { claimLabel, lastActivity, staleLine } from "../domain/claims.js";
 import { dueLines } from "../domain/due-dates.js";
@@ -56,17 +57,18 @@ export function checkLive(tracker, files, clock, config, run) {
     if (run.recordDebt && files.read(path) !== null) {
         return { ok: false, lines: [`${path} exists already; it only shrinks, so edit it rather than record it again`] };
     }
-    const issues = tracker.openIssues(MARKER);
-    const chosen = run.only === null ? issues : issues.filter((i) => i.number === run.only);
-    const judged = chosen.map((issue) => ({ issue, found: issueFindings(issue, config) }));
+    const one = run.only === null ? null : tracker.openIssue(run.only, MARKER);
+    if (run.only !== null && !one) {
+        return { ok: false, lines: [`#${run.only} is closed or doesn't exist: not judged. Fix: name an open issue.`] };
+    }
+    const issues = one ? [one] : tracker.openIssues(MARKER);
+    const judged = issues.map((issue) => ({ issue, found: issueFindings(issue, config) }));
     const found = judged.flatMap(({ issue, found }) => found.map((f) => ({ issue: issue.number, rule: f.rule })));
     const { debt, lines } = knownDebt(files, config, found, run.recordDebt);
     const results = judged.map(({ issue, found }) => judgeOne(issue, found, debt, run.only !== null, tracker, config));
     lines.push(...results.flatMap((r) => r.lines));
-    const paid = staleDebt(debt, found, run.only === null ? null : chosen.map((i) => i.number));
+    const paid = staleDebt(debt, found, run.only === null ? null : [run.only]);
     lines.push(...paid.map((d) => `${path}: issue #${d.issue}, rule ${d.rule}: no longer occurs. Fix: remove this entry.`));
-    if (run.only !== null && !chosen.length)
-        lines.push(`#${run.only} is closed or doesn't exist: not judged`);
     if (run.only === null) {
         const now = clock.now();
         lines.push(...labelDrift(tracker, config), ...staleClaims(issues, tracker, config, now));

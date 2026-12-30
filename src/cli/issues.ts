@@ -2,10 +2,12 @@
  * The issues part's commands, `agent-harness issues <action>` (spec §3): checks the config's `issues` section, reads
  * the action's arguments, wires the adapters into its use case and returns how it ends.
  */
+import process from "node:process";
 import { parseArgs } from "node:util";
 import { systemClock } from "../parts/issues/adapters/clock.ts";
 import { githubTracker, runGh } from "../parts/issues/adapters/github.ts";
 import { nodeFiles } from "../parts/issues/adapters/node-files.ts";
+import { withProgress } from "../parts/issues/adapters/progress.ts";
 import type { IssuesConfig } from "../parts/issues/domain/config.ts";
 import { configProblems } from "../parts/issues/domain/config-problems.ts";
 import { draftFlags, draftFrom, usage } from "../parts/issues/domain/draft.ts";
@@ -58,7 +60,8 @@ function checkAction(args: string[], config: IssuesConfig, root: string): Exit {
   if (only !== null && !(Number.isInteger(only) && only > 0)) return misuse("--issue takes an issue number", HELP);
   if (only !== null && recordDebt) return misuse("--record-debt records every open issue; leave out --issue", HELP);
   const run = { only, recordDebt };
-  return fromReport(checkLive(githubTracker(runGh), nodeFiles(root), systemClock, config, run));
+  const gh = withProgress(runGh, systemClock, (line) => process.stderr.write(`${line}\n`));
+  return fromReport(checkLive(githubTracker(gh), nodeFiles(root), systemClock, config, run));
 }
 
 function treeAction(args: string[], config: IssuesConfig): Exit {

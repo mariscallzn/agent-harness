@@ -18,6 +18,8 @@ export type Stored = { id: number; number: number; url: string; labels: string[]
 export type IssueTracker = {
   /** Every open issue, oldest first, pull requests left out, each with its parent and the comment opening `marker`. */
   openIssues(marker: string): TrackedIssue[];
+  /** One open issue, as `openIssues` gives it, read alone; null when it's closed, a pull request or doesn't exist. */
+  openIssue(number: number, marker: string): TrackedIssue | null;
   /** Every open issue's number, title and link, pull requests left out: what a new title is matched against. */
   openTitles(): Titled[];
   /** Every issue, open or closed, created at or after `since`, pull requests left out. */

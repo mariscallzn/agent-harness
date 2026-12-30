@@ -23,7 +23,8 @@ type Data = {
 };
 
 /** An issue as the REST API gives it. */
-const rest = (d: Data) => ({
+const rest = (d: Data, state = "open") => ({
+  state,
   id: 100 + d.number,
   number: d.number,
   title: `Issue ${d.number}`,
@@ -48,20 +49,32 @@ function fake(open: Data[], closed: Data[] = []) {
     if (method === "POST" && path.endsWith("/comments"))
       return { ...JSON.parse(input!), html_url: "https://github.com/o/r/issues/2#issuecomment-7" };
     if (method !== "GET") return input ? JSON.parse(input) : "";
-    if (path.includes("/issues?"))
-      return pages([
-        ...open.slice(0, 1).map(rest),
+    if (path.includes("/issues?")) {
+      const all = [
+        ...open.slice(0, 1).map((d) => rest(d)),
         { ...rest({ number: 99, labels: [] }), pull_request: {} },
-        ...open.slice(1).map(rest),
-      ]);
+        ...open.slice(1).map((d) => rest(d)),
+      ];
+      const page = /[?&]page=(\d+)$/.exec(path);
+      return page ? all.slice((Number(page[1]) - 1) * 100, Number(page[1]) * 100) : pages(all);
+    }
     if (path.includes("/labels?")) return pages([{ name: "bug", color: "d73a4a", description: null, id: 1 }]);
+    const page = /\/issues\/comments\?per_page=100&page=(\d+)$/.exec(path);
+    if (page) {
+      const all = open.flatMap((d) => (d.comments ?? []).map((c) => ({ ...c, issue_url: at(d.number) })));
+      return all.slice((Number(page[1]) - 1) * 100, Number(page[1]) * 100);
+    }
     const comments = /issues\/(\d+)\/comments\?/.exec(path);
-    if (comments) return pages(open.find((d) => d.number === Number(comments[1]))!.comments!);
+    if (comments) {
+      const { number, comments: own } = open.find((d) => d.number === Number(comments[1]))!;
+      return pages(own!.map((c) => ({ ...c, issue_url: at(number) })));
+    }
     const events = /issues\/(\d+)\/events\?/.exec(path);
     if (events) return pages(open.find((d) => d.number === Number(events[1]))!.events!);
-    const one = [...open, ...closed].find((d) => path.endsWith(`/issues/${d.number}`));
+    const named = (d: Data): boolean => path.endsWith(`/issues/${d.number}`);
+    const one = open.find(named) ?? closed.find(named);
     if (!one) throw new Error(`gh api ${path} failed: Not Found (HTTP 404)`);
-    return rest(one);
+    return rest(one, open.includes(one) ? "open" : "closed");
   };
   const gh: Gh = (args, input) => {
     assert.equal(args[0], "api", "every call is gh api");
@@ -93,6 +106,48 @@ test("open issues are read across pages, without pull requests, with their paren
       [3, "body 3", { number: 5, labels: ["kind:umbrella"] }, null],
     ],
   );
+});
+
+test("open issues past the first page of 100 are read too, one call per page", () => {
+  const { tracker, calls } = fake(Array.from({ length: 150 }, (_, i) => ({ number: i + 100, labels: [] })));
+  assert.equal(tracker.openIssues(MARKER).length, 150);
+  assert.equal(calls.length, 2);
+});
+
+test("a full read's comment calls grow with the pages of comments, not with the issues", () => {
+  const commentCalls = (issues: number, each: number): number => {
+    const comments = Array.from({ length: each }, (_, i) => ({ url: `c${i}`, body: "a person's comment" }));
+    const { tracker, calls } = fake(
+      Array.from({ length: issues }, (_, i) => ({ number: i + 1, labels: [], comments })),
+    );
+    tracker.openIssues(MARKER);
+    return calls.filter((c) => c.includes("/comments")).length;
+  };
+  assert.equal(commentCalls(10, 5), 1);
+  assert.equal(commentCalls(50, 1), 1, "five times the issues, as many comments");
+  assert.equal(commentCalls(50, 5), 3, "250 comments are three pages");
+  assert.equal(commentCalls(50, 0), 0, "no comments cost no call");
+});
+
+test("one open issue is read alone, with its parent and note; a closed or missing one, or a pull request, is null", () => {
+  const note = { url: `${API}/issues/comments/9`, body: `${MARKER}\nold` };
+  const others = Array.from({ length: 30 }, (_, i) => ({ number: i + 10, labels: [], comments: [note] }));
+  const { tracker, calls } = fake(
+    [{ number: 2, labels: ["kind:task"], parent: 5, comments: [note] }, ...others],
+    [{ number: 5, labels: ["kind:umbrella"] }],
+  );
+  const read = tracker.openIssue(2, MARKER);
+  assert.deepEqual(read?.parent, { number: 5, labels: ["kind:umbrella"] });
+  assert.deepEqual(read?.note, { id: note.url, body: note.body });
+  assert.deepEqual(calls, ["GET /issues/2", "GET /issues/2/comments?per_page=100", "GET /issues/5"]);
+  assert.equal(tracker.openIssue(5, MARKER), null, "closed");
+  assert.equal(tracker.openIssue(7, MARKER), null, "missing");
+  const pull = githubTracker(() => JSON.stringify({ ...rest({ number: 3, labels: [] }), pull_request: {} }));
+  assert.equal(pull.openIssue(3, MARKER), null, "a pull request");
+  const failing = githubTracker(() => {
+    throw new Error("gh api failed: Server Error (HTTP 500)");
+  });
+  assert.throws(() => failing.openIssue(2, MARKER), /HTTP 500/, "any other failure stops the run");
 });
 
 test("one issue, open or closed, with its id and its parent's number; a missing one throws", () => {

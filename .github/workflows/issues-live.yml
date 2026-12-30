@@ -1,6 +1,6 @@
 # The live issue check, as a reusable workflow a project calls (decision 0004; spec §3, `check --live`). An issue event
-# judges that issue; the daily run judges every open issue and reports label drift. The caller chooses the triggers
-# and grants `issues: write`; the README shows the caller.
+# judges that issue, unless it is closed; the daily run judges every open issue and reports label drift. The caller
+# chooses the triggers and grants `issues: write`; the README shows the caller.
 name: issues-live
 
 on:
@@ -21,6 +21,8 @@ permissions:
 
 jobs:
   check:
+    # A closed issue is never judged, and naming one fails the check, so an edit to one runs nothing.
+    if: github.event.issue.state != 'closed'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

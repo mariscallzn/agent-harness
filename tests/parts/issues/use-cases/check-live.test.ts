@@ -67,7 +67,31 @@ test("an issue event judges that issue alone, and leaves one that only lacks a l
   assert.equal(daily.lines.at(-1), "2 issues with rule breaks");
   assert.match(issues[1]!.note!.body, /no who label[\s\S]*no parent/);
   assert.equal(live(tracker, 2).ok, false, "once commented, an event keeps the comment whole");
-  assert.deepEqual(live(tracker, 9).lines, ["#9 is closed or doesn't exist: not judged", "every rule holds"]);
+});
+
+test("a run on an issue that is closed or doesn't exist says so and fails", () => {
+  const { tracker, writes } = fakeTracker([umbrella(), task(2, { title: "Bug: x", open: false })], LABELS);
+  for (const n of [2, 9]) {
+    assert.deepEqual(live(tracker, n), {
+      ok: false,
+      lines: [`#${n} is closed or doesn't exist: not judged. Fix: name an open issue.`],
+    });
+  }
+  assert.deepEqual(writes, []);
+});
+
+test("a one-issue run makes the same tracker calls whatever the number of open issues", () => {
+  const callsWith = (count: number): string[] => {
+    const calls: string[] = [];
+    const { tracker } = fakeTracker([umbrella(), ...Array.from({ length: count }, (_, i) => task(i + 2))], LABELS);
+    const counting = new Proxy(tracker, {
+      get: (target, name: keyof IssueTracker) => (calls.push(name), target[name]),
+    });
+    assert.equal(live(counting, 2).ok, true);
+    return calls;
+  };
+  assert.deepEqual(callsWith(1), ["openIssue"]);
+  assert.deepEqual(callsWith(300), ["openIssue"]);
 });
 
 test("closed issues are never judged", () => {
